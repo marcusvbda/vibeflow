@@ -12,6 +12,7 @@
 
 - **Status:** todo
 - **Progress:** 0%
+- **Depends on:** <"none", or the ids of the tasks that must be done before it, such as "1.2, 1.3">
 
 **Guidance**
 
@@ -38,6 +39,7 @@
 
 - **Status:** todo
 - **Progress:** 0%
+- **Depends on:** <every other task of the plan, such as "1.1, 1.2, 1.3">
 - **Type:** validation
 
 **Guidance**

@@ -57,7 +57,7 @@ def _project_folder_in_workspace(project_id: str) -> Path:
 
 
 def project_workspace_folder(project_id: str) -> Path:
-    """The folder of the project inside the workspace: its flows and its context base."""
+    """The folder of the project inside the workspace: its flows and its additional context."""
     return _project_folder_in_workspace(project_id)
 
 
@@ -67,7 +67,7 @@ def project_flows_folder(project_id: str) -> Path:
 
 
 def project_context_folder(project_id: str) -> Path:
-    """The folder where the context base of the project is kept."""
+    """The folder where the additional context of the project is kept."""
     return _project_folder_in_workspace(project_id) / "context"
 
 

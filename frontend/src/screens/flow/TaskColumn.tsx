@@ -31,12 +31,15 @@ export default function TaskColumn({
   tasks,
   runOf,
   waitingOf,
+  waitsForOf,
   onOpen,
 }: {
   status: TaskStatus
   tasks: Task[]
   runOf: (taskId: string) => TaskRun
   waitingOf: (taskId: string) => boolean
+  // The tasks that the task depends on and that are not done yet.
+  waitsForOf: (taskId: string) => string[]
   onOpen: (taskId: string) => void
 }) {
   const column = columns[status]
@@ -66,6 +69,7 @@ export default function TaskColumn({
               task={task}
               run={runOf(task.id)}
               waiting={waitingOf(task.id)}
+              waitsFor={waitsForOf(task.id)}
               onOpen={() => onOpen(task.id)}
             />
           ))}

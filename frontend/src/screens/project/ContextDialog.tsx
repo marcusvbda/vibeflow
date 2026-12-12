@@ -117,7 +117,7 @@ function ItemForm({
   )
 }
 
-// Window to create an item of the context base, or to change one. It is open while "open" is
+// Window to create an item of the additional context, or to change one. It is open while "open" is
 // set, and "item" is the one being changed (null to create a new one). Saving closes it.
 export default function ContextDialog({
   open,

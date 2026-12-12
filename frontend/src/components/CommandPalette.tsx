@@ -10,6 +10,7 @@ import Icon, {
   checkCirclePath,
   folderPath,
   gearShapes,
+  memoryPath,
   nodesShapes,
   searchShapes,
   terminalPath,
@@ -43,6 +44,14 @@ const screens: Entry[] = [
     icon: <path d={boltPath} />,
     to: '/actions',
     keywords: 'instructions',
+  },
+  {
+    id: 's/memory',
+    group: 'Screens',
+    label: 'Memory',
+    icon: <path d={memoryPath} />,
+    to: '/memory',
+    keywords: 'context notes every project',
   },
   {
     id: 's/providers',

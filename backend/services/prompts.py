@@ -7,7 +7,7 @@ touching any code. The parts that change are written as {{name}} and are filled 
 import re
 from pathlib import Path
 
-from . import context, flows, projects
+from . import context, flows, memory, projects
 from .plan import Task, Wave, all_tasks, is_validation, plan_summary
 
 PROMPTS_FOLDER = Path(__file__).resolve().parent.parent / "prompts"
@@ -25,9 +25,10 @@ def _render(template_name: str, values: dict[str, str]) -> str:
 
 
 def _context_base(project_id: str) -> str:
+    """The additional context of the project."""
     items = context.list_items(project_id)
     if not items:
-        return "(The project has no context base items.)"
+        return "(The project has no additional context.)"
     folder = projects.project_context_folder(project_id)
     return "\n\n".join(
         f"### {item.name}\n\nFile: {folder / (item.id + context.EXTENSION)}\n\n{item.content.strip()}"
@@ -35,8 +36,24 @@ def _context_base(project_id: str) -> str:
     )
 
 
+def _memory() -> str:
+    """The section of the memory: the notes that every run of every project reads. Nothing when
+    there are none. It ends with an empty line, so that the next section starts after it."""
+    items = memory.list_memory()
+    if not items:
+        return ""
+    notes = "\n\n".join(f"### {item.title}\n\n{item.content.strip()}" for item in items)
+    return (
+        "## Memory\n\n"
+        "These notes were written by the user for all of their projects, and every run reads them: "
+        "follow them, as the additional context above. Where a note of the additional context of "
+        "this project says something different, the project's note wins.\n\n"
+        f"{notes}\n\n"
+    )
+
+
 def _project_values(project_id: str) -> dict[str, str]:
-    """What every prompt says: the project and its context base."""
+    """What every prompt says: the project, its additional context and the memory."""
     project = projects.get_project(project_id)
     return {
         "project_name": project["name"],
@@ -44,11 +61,13 @@ def _project_values(project_id: str) -> dict[str, str]:
         "project_description": project.get("description", "").strip(),
         "context_folder": str(projects.project_context_folder(project_id)),
         "context_base": _context_base(project_id),
+        "memory": _memory(),
     }
 
 
 def _common_values(project_id: str, flow_id: str) -> dict[str, str]:
-    """What the prompts of a flow say: the project, the flow and the context base."""
+    """What the prompts of a flow say: the project, the flow, the additional context and the
+    memory."""
     flow = flows.get_flow(project_id, flow_id)
     folder = flows.flow_folder(project_id, flow_id)
     return {
@@ -71,7 +90,8 @@ def _outline(waves: list[Wave], task_id: str) -> str:
             mark = (
                 "your task" if task.id == task_id else "done" if task.status == "done" else "todo"
             )
-            lines.append(f"- [{mark}] Task {task.id}: {task.title}")
+            after = f" (depends on {', '.join(task.depends_on)})" if task.depends_on else ""
+            lines.append(f"- [{mark}] Task {task.id}: {task.title}{after}")
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
 

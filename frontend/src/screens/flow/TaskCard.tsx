@@ -1,8 +1,8 @@
-import Icon, { checkPath, warningShapes } from '../../components/Icon'
+import Icon, { boltPath, checkPath, clockShapes, warningShapes } from '../../components/Icon'
 import ProgressBar from '../../components/ProgressBar'
 import Spinner from '../../components/Spinner'
 import type { Task } from '../../services/flows'
-import type { TaskRun } from './progress'
+import { taskList, type TaskRun } from './progress'
 
 // A task: clicking it opens all its details (and its terminal, while it runs). Its status is the one
 // of the plan, which only the provider changes.
@@ -10,10 +10,13 @@ export default function TaskCard({
   task,
   run,
   waiting,
+  waitsFor,
   onOpen,
 }: {
   task: Task
   run: TaskRun
+  // The tasks that it depends on and that are not done yet: it cannot start before them.
+  waitsFor: string[]
   // The provider is waiting for the user, in the terminal of the task.
   waiting: boolean
   onOpen: () => void
@@ -46,6 +49,26 @@ export default function TaskCard({
           </Icon>
         )}
       </button>
+
+      {/* Whether it can run at the same time as other tasks, or what it waits for. */}
+      {!done && (
+        <p
+          className={`mt-1.5 flex items-center gap-1.5 text-xs ${
+            waitsFor.length > 0 && !run ? 'text-amber-200/90' : 'text-muted'
+          }`}
+        >
+          <Icon className="size-3 shrink-0">
+            {task.dependsOn.length === 0 ? <path d={boltPath} /> : clockShapes}
+          </Icon>
+          <span className="min-w-0 wrap-break-word">
+            {task.dependsOn.length === 0
+              ? 'Independent · can run in parallel'
+              : waitsFor.length > 0
+                ? `Waits for ${taskList(waitsFor)}`
+                : `After ${taskList(task.dependsOn)} · ready`}
+          </span>
+        </p>
+      )}
 
       {task.status === 'doing' && task.progress > 0 && task.progress < 100 && (
         <ProgressBar value={task.progress} className="mt-2" />

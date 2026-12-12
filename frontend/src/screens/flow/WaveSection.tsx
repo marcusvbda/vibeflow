@@ -24,6 +24,7 @@ export default function WaveSection({
   onOpenTask,
   runOf,
   waitingOf,
+  waitsForOf,
   blockedBy,
   onRun,
   onStop,
@@ -41,11 +42,13 @@ export default function WaveSection({
   runOf: (taskId: string) => TaskRun
   // Whether the provider of the task is waiting for the user.
   waitingOf: (taskId: string) => boolean
+  // The tasks that the task depends on and that are not done yet.
+  waitsForOf: (taskId: string) => string[]
   // Why the wave cannot be run now.
   blockedBy: string | undefined
   onRun: () => void
-  // Stops the run of a task of the wave.
-  onStop: (taskId: string) => void
+  // Stops what is running or waiting its turn in the wave.
+  onStop: () => void
   // Clears the notice of a task whose run stopped.
   onDismiss: (taskId: string) => void
   // Opens the replan of the wave. None while the plan cannot be changed.
@@ -55,6 +58,7 @@ export default function WaveSection({
   const name = `${code} · ${wave.title}`
   const bodyId = `${wave.id}-board`
   const running = wave.tasks.filter((task) => runOf(task.id) === 'running')
+  const queued = wave.tasks.some((task) => runOf(task.id) === 'queued')
   const waiting = running.some((task) => waitingOf(task.id))
   // What a run of the wave would do now: not what is done, running or waiting its turn.
   const runnable = wave.tasks.some(
@@ -113,13 +117,8 @@ export default function WaveSection({
         {/* The progress is always the last thing, at the right edge, so that the bars of all the
             waves line up. The buttons come before it. */}
         <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
-          {running.length > 0 && (
-            <Button
-              variant="secondary"
-              onClick={() => running.forEach((task) => onStop(task.id))}
-              aria-label={`Stop ${name}`}
-              size="sm"
-            >
+          {(running.length > 0 || queued) && (
+            <Button variant="secondary" onClick={onStop} aria-label={`Stop ${name}`} size="sm">
               Stop
             </Button>
           )}
@@ -175,6 +174,7 @@ export default function WaveSection({
                 tasks={wave.tasks.filter((task) => task.status === taskStatus)}
                 runOf={runOf}
                 waitingOf={waitingOf}
+                waitsForOf={waitsForOf}
                 onOpen={onOpenTask}
               />
             ))}

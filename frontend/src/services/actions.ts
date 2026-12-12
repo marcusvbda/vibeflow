@@ -13,16 +13,22 @@ export interface RunStatus {
   target: string
   // The name of the action.
   title: string
-  // The task that is being done (or where the run stopped), and all the tasks of the run.
+  // The task that is being done (or where the run stopped), and all the tasks of the run. Of a
+  // run of a wave or of all the waves: no task, and the tasks that wait to start.
   task: string
   queue: string[]
+  // Of a run of a wave or of all the waves: the tasks that it is doing now, each in a run of its
+  // own.
+  doing: string[]
+  // Of a task started by a run of a wave or of all the waves: that run.
+  parent: string
   exitCode: number | null
   startedAt: string
   // The provider works in a terminal inside the app, which can be shown.
   terminal: boolean
   // The terminal is waiting for the user: to answer a question, or to allow something.
   waiting: boolean
-  // The user asked to stop after the task that is being done.
+  // The user asked to stop after the tasks that are being done.
   finishing: boolean
 }
 
@@ -72,11 +78,13 @@ export const actions = {
     feedback: string,
   ) => run(projectId, flowId, 'plan', target, choice, feedback),
 
-  // Does the tasks of all the waves that are left, one at a time, in the order of the plan.
+  // Does the tasks of all the waves that are left. Those that do not depend on each other run at
+  // the same time, each in a terminal of its own; the others start when what they depend on is
+  // done.
   runAll: (projectId: string, flowId: string, choice: RunChoice) =>
     run(projectId, flowId, 'all', '', choice),
 
-  // Does the tasks of the wave that are left, one at a time, each in a terminal of its own.
+  // Does the tasks of the wave that are left, as "runAll" does.
   runWave: (projectId: string, flowId: string, waveId: string, choice: RunChoice) =>
     run(projectId, flowId, 'wave', waveId, choice),
 
@@ -95,7 +103,7 @@ export const actions = {
   stopAction: (projectId: string, runId: string) =>
     api<RunStatus[]>(`${actionRunsUrl(projectId)}/${runId}`, { method: 'DELETE' }),
 
-  // Lets the task that is being done end, and starts no other task after it.
+  // Lets the tasks that are being done end, and starts no other task after them.
   finish: (projectId: string, flowId: string, runId: string) =>
     api<RunStatus[]>(`${runsUrl(projectId, flowId)}/${runId}/finish`, { method: 'POST' }),
 

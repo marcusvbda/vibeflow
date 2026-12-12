@@ -5,6 +5,7 @@ import Modal from '../../components/Modal'
 import ProgressBar from '../../components/ProgressBar'
 import type { Task } from '../../services/flows'
 import { readableGuidance } from './readableGuidance'
+import { taskList } from './progress'
 import { documentShapes } from '../../components/Icon'
 import EmptyState from '../../components/EmptyState'
 import Segmented from '../../components/Segmented'
@@ -149,6 +150,12 @@ export default function TaskDialog({
         </span>
         <ProgressBar value={task.progress} className="min-w-0 flex-1" />
       </div>
+      {/* Whether it can run at the same time as other tasks, or what has to be done first. */}
+      <p className="mt-3 shrink-0 text-sm text-ink-2">
+        {task.dependsOn.length === 0
+          ? 'Independent: it can run at the same time as other tasks.'
+          : `Depends on ${taskList(task.dependsOn)}: it starts only when ${task.dependsOn.length === 1 ? 'it is' : 'they are'} done.`}
+      </p>
       {task.tags.length > 0 && (
         <ul aria-label="About this task" className="mt-3 flex shrink-0 flex-wrap gap-1.5">
           {task.tags.map((tag) => (

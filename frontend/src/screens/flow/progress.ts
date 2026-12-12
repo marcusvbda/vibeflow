@@ -33,5 +33,18 @@ export function flowStats(waves: Wave[]) {
   return { waves: waves.length, completed, percent, finished: total > 0 && percent === 100 }
 }
 
+// The tasks that the task depends on and that are not done yet: until there are none, it cannot
+// start.
+export function waitingFor(task: Task, tasks: Task[]) {
+  const done = new Set(tasks.filter((item) => item.status === 'done').map((item) => item.id))
+  return task.dependsOn.filter((id) => !done.has(id))
+}
+
+// "task 1.1", "tasks 1.1 and 1.2", "tasks 1.1, 1.2 and 1.3".
+export function taskList(ids: string[]) {
+  if (ids.length === 1) return `task ${ids[0]}`
+  return `tasks ${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}`
+}
+
 // What is happening to a task in the run of the flow.
 export type TaskRun = 'running' | 'queued' | 'stopped' | undefined

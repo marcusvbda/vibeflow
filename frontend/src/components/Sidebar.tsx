@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useCommandPalette } from '../stores/palette'
-import Icon, { boltPath, folderPath, gearShapes, searchShapes, terminalPath } from './Icon'
+import Icon, {
+  boltPath,
+  folderPath,
+  gearShapes,
+  memoryPath,
+  searchShapes,
+  terminalPath,
+} from './Icon'
 import { GlassLens } from './liquid-glass'
 import Logo from './Logo'
 import PrivacyNotice from './PrivacyNotice'
@@ -11,6 +18,7 @@ import ProvidersBar from './ProvidersBar'
 const items: { to: string; label: string; icon: ReactNode; end?: boolean; also?: string }[] = [
   { to: '/', label: 'Projects', icon: <path d={folderPath} />, end: true, also: '/projects' },
   { to: '/actions', label: 'Actions', icon: <path d={boltPath} /> },
+  { to: '/memory', label: 'Memory', icon: <path d={memoryPath} /> },
   { to: '/providers', label: 'AI Providers', icon: <path d={terminalPath} /> },
   { to: '/settings', label: 'Settings', icon: gearShapes },
 ]

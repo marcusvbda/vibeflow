@@ -1,8 +1,9 @@
 import ConfirmDialog from '../../components/ConfirmDialog'
 import type { RunStatus } from '../../services/actions'
+import { taskList } from './progress'
 
-// Stopping "Run All Waves" is always confirmed. While a task is being done, the user chooses to
-// stop now, or to let it be the last one.
+// Stopping "Run All Waves" is always confirmed. While tasks are being done, the user chooses to
+// stop now, or to let them end and start no other one.
 export default function StopAllDialog({
   run,
   onStop,
@@ -15,26 +16,30 @@ export default function StopAllDialog({
   onFinish: () => void
   onCancel: () => void
 }) {
-  const task = run?.task
+  const doing = run?.doing ?? []
+  const tasks = taskList(doing)
+  const one = doing.length === 1
   return (
     <ConfirmDialog
       open={run !== undefined}
       title={run?.finishing ? 'Stop now?' : 'Stop all waves?'}
       description={
-        !task
+        doing.length === 0
           ? 'No other task will be started.'
-          : run.finishing
-            ? `The run is going to stop after task ${task}. Do you want to stop it now instead?`
-            : `Task ${task} is running. Stop now, or finish this task and do not start the next one?`
+          : run?.finishing
+            ? `The run is going to stop when ${tasks} ${one ? 'ends' : 'end'}. Do you want to stop it now instead?`
+            : `${tasks[0].toUpperCase()}${tasks.slice(1)} ${one ? 'is' : 'are'} running. Stop now, or let ${one ? 'it' : 'them'} finish and start no other task?`
       }
       warning={
-        task
-          ? `Stopping now closes the terminal of task ${task}. If it is not done, it goes back to To Do. What it already changed in the code stays.`
+        doing.length > 0
+          ? `Stopping now closes the ${one ? 'terminal' : 'terminals'} of ${tasks}. What is not done goes back to To Do. What was already changed in the code stays.`
           : undefined
       }
-      confirmLabel={task ? 'Stop now' : 'Stop'}
+      confirmLabel={doing.length > 0 ? 'Stop now' : 'Stop'}
       other={
-        task && !run.finishing ? { label: 'Finish current task', onClick: onFinish } : undefined
+        doing.length > 0 && !run?.finishing
+          ? { label: one ? 'Finish current task' : 'Finish running tasks', onClick: onFinish }
+          : undefined
       }
       onConfirm={onStop}
       onCancel={onCancel}

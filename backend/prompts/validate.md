@@ -21,14 +21,14 @@ Name: {{flow_name}}
 
 {{flow_description}}
 
-## Context base
+## Additional context
 
 These notes were written by the user for every flow of this project. They are decisions,
 references and guidelines: the work has to follow them.
 
 {{context_base}}
 
-## The plan
+{{memory}}## The plan
 
 The plan of the flow is this file:
 
@@ -70,13 +70,16 @@ Edit the plan file, in this order:
 1. Add to Wave {{wave_id}}, after its last task, one task for each problem, numbered from
    {{next_task_id}} on, in this format. "Origin" says whether the problem is a new finding (nothing
    in the plan asked for it, but the flow does) or a task that was done and did not meet what it
-   had to deliver:
+   had to deliver. "Depends on" says which of the new tasks must be done before this one: the app
+   runs the independent ones at the same time, so two tasks that change the same files, or where
+   one needs what the other does, depend on each other:
 
 ```markdown
 ### Task <number>: <short title>
 
 - **Status:** todo
 - **Progress:** 0%
+- **Depends on:** <"none", or the ids of the new tasks that must be done before it>
 - **Origin:** <"new finding", or "rework of task X.Y">
 
 **Guidance**
@@ -94,7 +97,8 @@ stands alone: whoever fixes it will not see your conversation.>
 ```
 
 2. After them, add one more task to the same wave that validates again, with "- **Status:** todo",
-   "- **Progress:** 0%" and "- **Type:** validation", whose guidance says what to verify.
+   "- **Progress:** 0%", "- **Depends on:**" with the ids of all the new tasks, and
+   "- **Type:** validation", whose guidance says what to verify.
 3. Last, in your own task add "- **Result:** rejected" below "Progress", and set
    "- **Progress:**" to "100%" and "- **Status:**" to "done": the validation was done, and it
    rejected the work. This must be the last thing you do: the app then closes this terminal.

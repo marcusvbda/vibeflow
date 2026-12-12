@@ -28,7 +28,7 @@ import { useBootstrap, type SavedProject } from '../services/bootstrap'
 import { useApprovePlan, useFlow, type Flow } from '../services/flows'
 import RunAction from './project/RunAction'
 import StopAllDialog from './flow/StopAllDialog'
-import { progressOf, waveCode, type TaskRun } from './flow/progress'
+import { progressOf, taskList, waitingFor, waveCode, type TaskRun } from './flow/progress'
 import EmptyWaves from './flow/EmptyWaves'
 import NoProvider from './flow/NoProvider'
 import PlanningWaves from './flow/PlanningWaves'
@@ -178,6 +178,11 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
 
   // Whether the provider of the task is waiting for the user.
   const waitingOf = (taskId: string) => runningRun(taskId)?.waiting ?? false
+  // The tasks that the task depends on and that are not done yet: it cannot start before them.
+  function waitsForOf(taskId: string) {
+    const task = tasks.find((item) => item.id === taskId)
+    return task ? waitingFor(task, tasks) : []
+  }
 
   // A wave with a task at work opens by itself (when the screen opens, or when the run starts):
   // what is running, and above all what waits for the user, is never hidden in a closed wave.
@@ -211,6 +216,31 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     else stopRun.mutate(target.id)
   }
 
+  // Stops what runs the wave: the run of the wave (or of all the waves, confirmed first) that
+  // started its tasks, or the run of each task that was started by itself.
+  function stopWave(waveId: string) {
+    const wave = waves.find((item) => item.id === waveId)
+    const targets = new Set<string>()
+    for (const task of wave?.tasks ?? []) {
+      const own = runningRun(task.id)
+      const owner =
+        runs.find((item) => item.status === 'running' && own?.parent && item.id === own.parent) ??
+        taskRuns.find(
+          (item) =>
+            item.status === 'running' &&
+            (item.kind === 'all' || item.kind === 'wave') &&
+            item.queue.includes(task.id),
+        )
+      const target = owner ?? own
+      if (target) targets.add(target.id)
+    }
+    for (const id of targets) {
+      const target = runs.find((item) => item.id === id)
+      if (target?.kind === 'all') setStoppingId(id)
+      else stopRun.mutate(id)
+    }
+  }
+
   // Running the provider changes the code and costs, so it is confirmed first.
   const [asking, setAsking] = useState<
     | (RunOrder & { title: string; description: string; confirmLabel: string; warning?: string })
@@ -240,7 +270,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       target: '',
       choice: run,
       title: 'Plan this flow?',
-      description: `${provider} will read the context base and your code, and write the waves and tasks of this flow. ${setup}`,
+      description: `${provider} will read the additional context, the memory and your code, and write the waves and tasks of this flow. ${setup}`,
       confirmLabel: 'Start planning',
     })
   }
@@ -260,7 +290,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       target: '',
       choice: run,
       title: 'Run all waves?',
-      description: `${provider} will do ${count === 1 ? 'the task that is left' : `the ${count} tasks that are left, one at a time, in the order of the plan`}, changing the code of your project. It stops at the first task that is not finished, and may ask for permission in the terminal of each task. ${setup}`,
+      description: `${provider} will do ${count === 1 ? 'the task that is left' : `the ${count} tasks that are left`}, changing the code of your project. Tasks that do not depend on each other run at the same time, each in its own terminal; a task starts only when the tasks it depends on are done, and is skipped if one of them stops unfinished. It may ask for permission in the terminal of each task. ${setup}`,
       confirmLabel: 'Run all waves',
     })
   }
@@ -275,7 +305,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       target: waveId,
       choice: run,
       title: `Run ${waveCode(index)}?`,
-      description: `${provider} will do ${left === 1 ? 'its task,' : `its ${left} tasks, one at a time,`} changing the code of your project. It may ask for permission in the terminal of the task. ${setup}`,
+      description: `${provider} will do ${left === 1 ? 'its task,' : `its ${left} tasks,`} changing the code of your project. Tasks that do not depend on each other run at the same time; a task starts only when the tasks it depends on are done. It may ask for permission in the terminal of each task. ${setup}`,
       confirmLabel: 'Run wave',
     })
   }
@@ -362,7 +392,14 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       )
     }
     if (state === 'queued') {
-      return <p className="text-muted">Waiting for its turn in a wave that is running.</p>
+      const waits = waitsForOf(taskId)
+      return (
+        <p className="text-muted">
+          {waits.length > 0
+            ? `Queued: it starts when ${taskList(waits)} ${waits.length === 1 ? 'is' : 'are'} done.`
+            : 'Queued: it starts as soon as a place is free.'}
+        </p>
+      )
     }
     // What is done is not planned again.
     if (tasks.some((task) => task.id === taskId && task.status === 'done')) {
@@ -378,6 +415,19 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       return (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-amber-200">Approve the plan to run this task.</p>
+          {replanButton}
+        </div>
+      )
+    }
+    // A task that depends on others runs only after them.
+    const waits = waitsForOf(taskId)
+    if (waits.length > 0) {
+      return (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-amber-200">
+            This task depends on {taskList(waits)}, which {waits.length === 1 ? 'is' : 'are'} not
+            done yet. It can run when {waits.length === 1 ? 'it is' : 'they are'} done.
+          </p>
           {replanButton}
         </div>
       )
@@ -512,7 +562,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
                   disabled={stopRun.isPending || finishRun.isPending}
                 >
                   <Spinner />
-                  {allRun.finishing ? `Stopping after task ${allRun.task}` : 'Stop all waves'}
+                  {allRun.finishing ? 'Stopping after the running tasks' : 'Stop all waves'}
                 </Button>
               ) : (
                 percent < 100 && (
@@ -605,9 +655,10 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               onOpenTask={(taskId) => setDialog({ taskId, open: true })}
               runOf={runOf}
               waitingOf={waitingOf}
+              waitsForOf={waitsForOf}
               blockedBy={runBlockedBy}
               onRun={() => askWave(wave.id, index)}
-              onStop={stopTask}
+              onStop={() => stopWave(wave.id)}
               onDismiss={stopTask}
               onReplan={
                 flow.planVersion &&

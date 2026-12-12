@@ -43,6 +43,9 @@ export const searchShapes = (
 
 export const plusPath = 'M12 5v14M5 12h14'
 
+// A bookmark: the memory, what every run keeps in mind.
+export const memoryPath = 'M6 3h12v18l-6-4-6 4Z'
+
 export const arrowRightPath = 'M5 12h14m-6-6 6 6-6 6'
 
 export const arrowLeftPath = 'M19 12H5m6-6-6 6 6 6'

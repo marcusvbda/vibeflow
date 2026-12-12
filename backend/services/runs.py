@@ -2,10 +2,13 @@
 wave, of one task, or of all the waves of the plan; or on a project, to carry out an action. The app follows each run
 until it ends.
 
-Each task has a session of its own, with a prompt of its own. A wave is a queue of its tasks: the
-next one starts when plan.md says that the one before it is done, and the queue stops at the first
-one that is not. Any wave or task can be run, in whatever order the user wants, and more than one
-run can go at the same time (the screen warns about it first): only the same task cannot be in two.
+Each task has a session of its own, with a prompt of its own, in a terminal of its own. A task
+can start only when the tasks that it depends on (its "Depends on" line in plan.md) are done. To
+run a wave or all of them, a coordinator starts, as child runs, the tasks whose dependencies are
+done, several at the same time (up to MAX_PARALLEL_TASKS), and each next one as soon as plan.md
+says that what it waits for is done. A task whose dependency stops unfinished is not started. More
+than one run can go at the same time (the screen warns about it first): only the same task cannot
+be in two.
 
 Every session is a new process of the provider, with an empty conversation and a prompt that has
 all it needs. The provider works in a terminal inside the app (see terminals.py): the user sees it
@@ -45,7 +48,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from . import actions, flows, notices, projects, prompts, review, settings, system, terminals
-from .plan import Task, Wave, all_tasks, append_changes, mark_task, parse_plan
+from .plan import Task, Wave, all_tasks, append_changes, mark_task, parse_plan, waiting_for
 from .settings import InvalidSettings, Provider, find_provider, load_settings
 
 RUN_FOLDER = ".run"
@@ -57,6 +60,10 @@ PLAN_QUIET_SECONDS = 8
 REPLAN_QUIET_SECONDS = 15
 TASK_QUIET_SECONDS = 10
 ACTION_QUIET_SECONDS = 5
+# How many tasks a run of a wave or of all the waves does at the same time, each in a terminal.
+MAX_PARALLEL_TASKS = 3
+# How often a coordinator looks at the plan and at its tasks.
+COORDINATOR_TICK_SECONDS = 2
 # What each provider is told to type to leave. It is typed only when the work is done.
 EXIT_COMMANDS = {"claude": "/exit", "codex": "/quit"}
 
@@ -132,16 +139,21 @@ class RunStatus(Camel):
     target: str = ""
     # The name of the action that is being run.
     title: str = ""
-    # The task that is being done (or where the run stopped), and all the tasks of the run.
+    # The task that is being done (or where the run stopped), and all the tasks of the run. Of a
+    # run of a wave or of all the waves: no task, and the tasks that wait to start.
     task: str = ""
     queue: list[str] = []
+    # Of a run of a wave or of all the waves: the tasks that its child runs are doing now.
+    doing: list[str] = []
+    # Of a task started by a run of a wave or of all the waves: that run.
+    parent: str = ""
     exit_code: int | None = None
     started_at: str
     # There is a terminal inside the app to show (its output is still kept).
     terminal: bool = False
     # The provider waits for the user: to answer a question, or to allow something.
     waiting: bool = False
-    # The user asked to stop after the task that is being done.
+    # The user asked to stop after the task (or the tasks) that are being done.
     finishing: bool = False
 
 
@@ -186,6 +198,14 @@ class _Run:
     pending: list[str] = field(default_factory=list)
     # The prompt of an action. Those of a flow are written when each session starts.
     prompt: str = ""
+    # Of a task started by a coordinator: the coordinator.
+    parent: str = ""
+    # Of a coordinator: the task that each of its child runs is doing, and the id of that run.
+    children: dict[str, str] = field(default_factory=dict)
+    # Of a coordinator: a task of it stopped unfinished, or could not start.
+    failed: bool = False
+    # Of a coordinator: the plan changed, and what is new waits for the user's approval.
+    held: bool = False
 
     @property
     def key(self) -> str:
@@ -202,9 +222,15 @@ class _Run:
         return self.run_folder / "done" if self.request.kind == "action" else None
 
     @property
+    def is_coordinator(self) -> bool:
+        """It runs a wave or all of them: it starts their tasks as child runs, and has no
+        terminal of its own."""
+        return self.request.kind in ("all", "wave")
+
+    @property
     def changes_code(self) -> bool:
         """Whether what it changes is part of the code review of its flow."""
-        return self.request.kind in ("all", "wave", "task")
+        return self.request.kind == "task"
 
     @property
     def stopped(self) -> bool:
@@ -253,6 +279,8 @@ def _status(flow_folder: Path, run_folder: Path) -> RunStatus | None:
         title=state.get("title", ""),
         task=state.get("task", ""),
         queue=state.get("queue", []),
+        doing=state.get("doing", []) if live else [],
+        parent=state.get("parent", ""),
         exit_code=code,
         started_at=state.get("startedAt", ""),
         terminal=session is not None,
@@ -287,6 +315,8 @@ def active_runs() -> list[ActiveRun]:
             waiting=bool((session := terminals.get(run.key)) and session.waiting),
         )
         for run in list(_live.values())
+        # What a coordinator does is in its child runs.
+        if not run.is_coordinator
     ]
 
 
@@ -343,24 +373,39 @@ def cancel(project_id: str, flow_id: str, run_id: str) -> list[RunStatus]:
     with _lock:
         if found := next((run for run in _runs_in(folder) if run.id == run_id), None):
             run = _live.pop(run_id, None)
-            session = terminals.get(f"{folder}#{run_id}")
-            _forget(folder, run_id)
-            # The provider is waited for, so that it does not write in the plan after this.
-            if session:
-                terminals.wait_for_exit(session, 5)
-            if run and run.changes_code:
-                review.stop_tracking(project_id, folder, run_id)
-            if found.task and found.task not in _taken(folder):
-                _mark_todo(folder / flows.PLAN_FILE, found.task)
+            # Stopping a run of a wave or of all the waves stops the tasks that it started.
+            for child in run.children.values() if run else []:
+                if child_status := _status(folder, folder / RUN_FOLDER / child):
+                    _cancel_one(project_id, folder, child_status, _live.pop(child, None))
+            _cancel_one(project_id, folder, found, run)
     return _runs_in(folder)
 
 
+def _cancel_one(project_id: str, folder: Path, found: RunStatus, run: _Run | None) -> None:
+    """End the terminal of the run and forget it. The lock must be held, and the run must not be
+    followed anymore."""
+    session = terminals.get(f"{folder}#{found.id}")
+    _forget(folder, found.id)
+    # The provider is waited for, so that it does not write in the plan after this.
+    if session:
+        terminals.wait_for_exit(session, 5)
+    if run and run.changes_code:
+        review.stop_tracking(project_id, folder, found.id)
+    if found.task and found.task not in _taken(folder):
+        _mark_todo(folder / flows.PLAN_FILE, found.task)
+
+
 def finish_current(project_id: str, flow_id: str, run_id: str) -> list[RunStatus]:
-    """Let the task that is being done end, and start no other task after it."""
+    """Let the tasks that are being done end, and start no other task after them."""
     folder = flows.flow_folder(project_id, flow_id)
     with _lock:
         run = _live.get(run_id)
-        if run and run.folder == folder and run.changes_code:
+        if run and run.folder == folder and run.is_coordinator:
+            # The tasks that waited are not waiting anymore: other runs can take them.
+            run.pending = []
+            run.state["finishing"] = True
+            _write_state(run)
+        elif run and run.folder == folder and run.changes_code:
             task = run.state.get("task", "")
             queue = run.state.get("queue", [])
             if task in queue:
@@ -590,8 +635,38 @@ def _tasks_to_do(waves: list[Wave], kind: Kind, target: str, taken: set[str]) ->
                     raise InvalidSettings("This task is already done.")
                 if task.id in taken:
                     raise InvalidSettings("This task is already running or waiting its turn.")
+                if waiting := waiting_for(waves, task):
+                    raise InvalidSettings(
+                        f"This task depends on {_task_list(waiting)}, which "
+                        f"{'is' if len(waiting) == 1 else 'are'} not done yet. Run "
+                        f"{'it' if len(waiting) == 1 else 'them'} first."
+                    )
                 return [task]
     raise InvalidSettings(f"That {kind} is not in the plan anymore.")
+
+
+def _task_list(ids: list[str]) -> str:
+    """ "task 1.1", "tasks 1.1 and 1.2", "tasks 1.1, 1.2 and 1.3"."""
+    if len(ids) == 1:
+        return f"task {ids[0]}"
+    return f"tasks {', '.join(ids[:-1])} and {ids[-1]}"
+
+
+def _reachable(waves: list[Wave], candidates: list[Task], running: set[str]) -> list[Task]:
+    """Those of the candidates that can start, now or later: each task that they depend on is
+    done, is being done (or waits its turn) in another run, or is one of them that can start. In
+    the order of the plan."""
+    ready = {task.id for task in all_tasks(waves) if task.status == "done"} | running
+    found: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for task in candidates:
+            if task.id not in found and all(item in ready for item in task.depends_on):
+                found.add(task.id)
+                ready.add(task.id)
+                changed = True
+    return [task for task in candidates if task.id in found]
 
 
 def _is_done(plan_file: Path, task_id: str) -> bool:
@@ -699,7 +774,7 @@ def _provider_arguments(
     """The arguments of the provider. The "instruction" is the first thing it is told."""
     if provider.icon == "claude":
         # "auto": it works on its own, and a classifier stops what goes beyond what was asked. The
-        # flows and the context base are in the workspace, outside of the code folder, so the
+        # flows and the additional context are in the workspace, outside of the code folder, so the
         # settings allow to read and edit there.
         arguments = ["--permission-mode", "auto"]
         arguments += ["--settings", str(_claude_settings_file(project_id, run_id))]
@@ -748,6 +823,15 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
                 _plan_waves(folder / flows.PLAN_FILE), request.kind, request.target, _taken(folder)
             )
         )
+        if request.kind in ("all", "wave"):
+            waves = _plan_waves(folder / flows.PLAN_FILE)
+            reachable = _reachable(waves, tasks, _taken(folder))
+            if not reachable:
+                raise InvalidSettings(
+                    "The tasks that are left depend on tasks that are not done yet. "
+                    "Run those first."
+                )
+            tasks = reachable
         projects.project_context_folder(project_id).mkdir(parents=True, exist_ok=True)
         code_folder = projects.project_code_folder(project_id)
         queue = [task.id for task in tasks]
@@ -758,6 +842,8 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
                 old.kind == "plan"
                 or old.task in queue
                 or (old.status == "done" and old.kind != "action")
+                # A run of a wave or of all of them: where it stopped is in its tasks.
+                or (old.kind in ("all", "wave") and not old.task)
             ):
                 _forget(folder, old.id)
 
@@ -777,6 +863,8 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
             "queue": queue,
             "startedAt": datetime.now(UTC).isoformat(timespec="milliseconds"),
         }
+        if run.is_coordinator:
+            return _begin_coordinator(run)
         first, *rest = queue or [""]
         return _begin(run, first, rest)
 
@@ -851,6 +939,144 @@ def _begin(run: _Run, task_id: str, rest: list[str]) -> RunStatus:
     return _status(run.folder, run.run_folder)
 
 
+def _write_state(run: _Run) -> None:
+    try:
+        (run.run_folder / "run.json").write_text(json.dumps(run.state), encoding="utf-8")
+    except OSError:
+        pass  # Its folder is gone: the run was stopped.
+
+
+def _begin_coordinator(run: _Run) -> RunStatus:
+    """Start the tasks of the run that can start now, and follow the rest. The lock must be
+    held."""
+    try:
+        run.run_folder.mkdir(parents=True)
+    except OSError as error:
+        raise InvalidSettings(f"The run cannot be started: {error.strerror}.") from error
+    _live[run.id] = run
+    _write_state(run)
+    try:
+        # The first tasks start now, so that what keeps them from starting is told to the user.
+        _coordinate_step(run, strict=True)
+    except Exception:
+        _live.pop(run.id, None)
+        for child in run.children.values():
+            if child_status := _status(run.folder, run.folder / RUN_FOLDER / child):
+                _cancel_one(run.project_id, run.folder, child_status, _live.pop(child, None))
+        _forget(run.folder, run.id)
+        raise
+    threading.Thread(target=_coordinate, args=(run,), daemon=True).start()
+    return _status(run.folder, run.run_folder)
+
+
+def _start_child(run: _Run, task_id: str) -> None:
+    """Start one task of a coordinator, as a run of its own. The lock must be held."""
+    child = _Run(
+        id=uuid.uuid4().hex,
+        project_id=run.project_id,
+        flow_id=run.flow_id,
+        folder=run.folder,
+        code_folder=run.code_folder,
+        provider=run.provider,
+        request=RunRequest(
+            kind="task",
+            target=task_id,
+            provider_id=run.request.provider_id,
+            model=run.request.model,
+            effort=run.request.effort,
+        ),
+        pending=[task_id],
+        parent=run.id,
+    )
+    child.state = {
+        "kind": "task",
+        "target": task_id,
+        "queue": [task_id],
+        "parent": run.id,
+        "startedAt": datetime.now(UTC).isoformat(timespec="milliseconds"),
+    }
+    # Taken by the child before it starts, so that no other run takes it in between.
+    run.pending.remove(task_id)
+    run.children[task_id] = child.id
+    try:
+        _begin(child, task_id, [])
+    except Exception:
+        del run.children[task_id]
+        raise
+
+
+def _coordinate_step(run: _Run, strict: bool = False) -> bool:
+    """Take note of the tasks that ended, and start those that can start now. True when there is
+    nothing left to do or to wait for. With "strict", a task that cannot start is an error. The
+    lock must be held."""
+    waves = _plan_waves(run.folder / flows.PLAN_FILE)
+    tasks = {task.id: task for task in all_tasks(waves)}
+
+    # The child runs that ended: a task that is not done stops what depends on it.
+    for task_id, child_id in list(run.children.items()):
+        if child_id not in _live:
+            del run.children[task_id]
+            if task_id not in tasks or tasks[task_id].status != "done":
+                run.failed = True
+
+    if run.held or run.state.get("finishing"):
+        run.pending = []
+    # What is done (by another run, or by hand) or left the plan does not wait anymore, and
+    # neither does what can never start: a task that it depends on stopped unfinished.
+    queued = [tasks[item] for item in run.pending if item in tasks and tasks[item].status != "done"]
+    reachable = _reachable(waves, queued, _taken(run.folder) - set(run.pending))
+    if len(reachable) < len(queued):
+        run.failed = True
+    run.pending = [task.id for task in reachable]
+
+    ready = [task for task in reachable if not waiting_for(waves, task)]
+    room = MAX_PARALLEL_TASKS - len(run.children)
+    if ready and room > 0:
+        # The plan changed (such as tasks that the validation added): what is new in it runs
+        # only after the user approves it. The tasks that are running end as they are.
+        if not _still_approved(run):
+            run.held = True
+            run.pending = []
+        else:
+            for task in ready[:room]:
+                try:
+                    _start_child(run, task.id)
+                except Exception:
+                    if strict:
+                        raise
+                    logging.getLogger(__name__).exception("Task %s could not start", task.id)
+                    run.failed = True
+                    if task.id in run.pending:
+                        run.pending.remove(task.id)
+
+    run.state["queue"] = list(run.pending)
+    run.state["doing"] = list(run.children)
+    _write_state(run)
+    return not run.children and not run.pending
+
+
+def _coordinate(run: _Run) -> None:
+    """Follow the tasks of a coordinator until all of them ended."""
+    try:
+        while True:
+            time.sleep(COORDINATOR_TICK_SECONDS)
+            with _lock:
+                if run.stopped:
+                    return
+                try:
+                    if _coordinate_step(run):
+                        return
+                except Exception:  # A plan that cannot be read now may be readable at the next.
+                    logging.getLogger(__name__).exception("The run could not go on")
+    finally:
+        with _lock:
+            if not run.stopped:
+                code = 1 if run.failed else 0
+                _write_exit_code(run.run_folder / "exit", code)
+                _tell_end(run, code, run.held)
+                _live.pop(run.id, None)
+
+
 def _launch(run: _Run, task_id: str) -> Callable[[], int]:
     """Start the provider on one task (with an empty "task_id", on the plan or on an action).
     Returns a function that waits for it to end and gives its exit code. The lock must be held."""
@@ -910,7 +1136,15 @@ def _about(run: _Run, ended: bool = False) -> str:
 
 
 def _tell_end(run: _Run, code: int, held: bool) -> None:
-    if code != 0:
+    if run.parent:
+        # A task of a run of a wave or of all the waves: that run tells when it ends.
+        if code != 0:
+            notices.publish("A task stopped before finishing", _about(run), urgent=True)
+        return
+    if code != 0 and run.is_coordinator:
+        # Each task that stopped was already told.
+        notices.publish("A run ended with tasks not done", _about(run, ended=True))
+    elif code != 0:
         # Where it stopped matters: the task is named.
         notices.publish("A run stopped with an error", _about(run), urgent=True)
     elif held:

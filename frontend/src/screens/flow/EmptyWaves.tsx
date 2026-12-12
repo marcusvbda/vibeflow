@@ -26,8 +26,8 @@ export default function EmptyWaves({
       }
     >
       <p>
-        The provider reads the context base and your code, then writes the waves and tasks. You
-        approve the plan before anything runs.
+        The provider reads the additional context, the memory and your code, then writes the waves
+        and tasks. You approve the plan before anything runs.
       </p>
       {notice && (
         <p

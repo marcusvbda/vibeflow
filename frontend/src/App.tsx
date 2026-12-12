@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Route, Routes } from 'react-router'
 import Layout from './Layout'
 import Actions from './screens/Actions'
+import Memory from './screens/Memory'
 import Home from './screens/Home'
 import Flow from './screens/Flow'
 import Project from './screens/Project'
@@ -72,6 +73,7 @@ export default function App() {
               <Route path="projects/:projectId/flows/:flowId" element={<Flow />} />
               <Route path="projects/:projectId/flows/:flowId/review" element={<Review />} />
               <Route path="actions" element={<Actions />} />
+              <Route path="memory" element={<Memory />} />
               <Route path="providers" element={<Providers />} />
               <Route path="settings" element={<Settings />} />
             </Route>

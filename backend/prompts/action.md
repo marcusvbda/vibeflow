@@ -11,14 +11,14 @@ Code folder: {{project_folder}}
 
 {{project_description}}
 
-## Context base
+## Additional context
 
 These notes were written by the user for this project. They are decisions, references and
 guidelines: follow them.
 
 {{context_base}}
 
-{{flow}}## The action: {{action_name}}
+{{memory}}{{flow}}## The action: {{action_name}}
 
 {{action}}
 
@@ -35,7 +35,7 @@ cannot finish the action, say why, and do not create the file.
 
 ## Rules
 
-- Follow the conventions of the code and the context base.
+- Follow the conventions of the code and the additional context.
 - You work on your own, without asking for approval at each step, so keep strictly to the action:
   nothing that it does not ask for. If you see something else worth doing, say it instead.
 - Do not commit, push, rewrite git history, deploy, delete what you did not create, or send

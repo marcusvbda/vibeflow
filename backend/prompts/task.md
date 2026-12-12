@@ -20,14 +20,14 @@ Name: {{flow_name}}
 
 {{flow_description}}
 
-## Context base
+## Additional context
 
 These notes were written by the user for every flow of this project. They are decisions,
 references and guidelines: follow them.
 
 {{context_base}}
 
-## Where you are
+{{memory}}## Where you are
 
 The plan of the flow is this file:
 
@@ -38,9 +38,9 @@ What was planned:
 {{summary}}
 
 This is the whole plan. Tasks marked [done] are already in the code: read it before you change it,
-and build on what is there. Tasks marked [todo] are not yours: do not do them. The user chooses
-the order, so a task that comes before yours may not be done yet. If yours cannot be done without
-it, say so.
+and build on what is there. Tasks marked [todo] are not yours: do not do them. The tasks that
+yours depends on are done. The others may not be, and some may be done by other agents at this
+same moment: if yours cannot be done without one of them, say so.
 
 {{outline}}
 
@@ -67,7 +67,7 @@ task. Keep every heading and label as it is, so that the app can still read the 
 - Other agents may be working at the same time, in the same code and in the same plan file:
   change only what your task needs, never undo changes that you did not make, and read the plan
   file again right before you edit it.
-- Follow the conventions of the code and the context base.
+- Follow the conventions of the code and the additional context.
 - You work on your own, without asking for approval at each step, so keep strictly to the task:
   no extra features, refactors, dependencies, files or fixes that it does not ask for. If you see
   something else worth doing, say it at the end instead of doing it.

@@ -27,6 +27,9 @@ export interface Task {
   origin: string
   // What a validation found: "approved", "rejected" or empty.
   result: string
+  // The tasks that must be done before this one can start. Empty: it is independent, and can
+  // run at the same time as other tasks.
+  dependsOn: string[]
 }
 
 export interface Wave {

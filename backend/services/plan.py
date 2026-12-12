@@ -7,6 +7,7 @@ The format is the one of backend/prompts/plan-template.md:
     ### Task 1.1: <title>
     - **Status:** todo
     - **Progress:** 0%
+    - **Depends on:** none            (or the tasks that must be done first: "1.1, 1.2")
     **Guidance** ...  **Steps** (- [ ] ...)  **Done when** (- ...)
 
 The reading is forgiving about spaces, case and the dash after the number, because the AI is not
@@ -50,6 +51,9 @@ class Task(Camel):
     origin: str = ""
     # What a validation found: "approved" or "rejected".
     result: str = ""
+    # The tasks that must be done before this one can start. Empty: it is independent, and can
+    # run at the same time as any other. See _resolve_dependencies.
+    depends_on: list[str] = []
 
 
 class Wave(Camel):
@@ -62,8 +66,10 @@ class Wave(Camel):
 WAVE = re.compile(r"^##\s+Wave\s+(\d+)\s*[:.\-–—]?\s*(.*?)\s*$", re.IGNORECASE)
 TASK = re.compile(r"^###\s+Task\s+(\d+(?:\.\d+)*)\s*[:.\-–—]?\s*(.*?)\s*$", re.IGNORECASE)
 FIELD = re.compile(
-    r"^\s*[-*]\s+\*\*(Status|Progress|Type|Origin|Result):?\*\*:?\s*(.*?)\s*$", re.IGNORECASE
+    r"^\s*[-*]\s+\*\*(Status|Progress|Type|Origin|Result|Depends\s+on):?\*\*:?\s*(.*?)\s*$",
+    re.IGNORECASE,
 )
+TASK_ID = re.compile(r"\d+(?:\.\d+)+")
 GOAL = re.compile(r"^\*\*Goal:?\*\*:?\s*(.*)$", re.IGNORECASE)
 SUMMARY = re.compile(r"^##\s+Summary\s*$", re.IGNORECASE)
 SECTION = re.compile(r"^\*\*(Guidance|Steps|Done when):?\*\*:?\s*$", re.IGNORECASE)
@@ -93,6 +99,8 @@ class _Builder:
         self.steps: list[Step] = []
         self.done_when: list[str] = []
         self.fields = {"type": "", "origin": "", "result": ""}
+        # None: the task has no "Depends on" line (a plan written before tasks had one).
+        self.depends_on: list[str] | None = None
         self.section = ""
 
     def line(self, line: str) -> None:
@@ -100,6 +108,8 @@ class _Builder:
             name = match.group(1).lower()
             if name == "status":
                 self.status = _status(match.group(2))
+            elif name.startswith("depends"):
+                self.depends_on = list(dict.fromkeys(TASK_ID.findall(match.group(2))))
             elif name in self.fields:
                 self.fields[name] = match.group(2).strip().lower()
             elif number := re.search(r"\d+", match.group(2)):
@@ -113,7 +123,7 @@ class _Builder:
         elif self.section == "done when" and (match := BULLET.match(line)):
             self.done_when.append(match.group(1))
 
-    def build(self) -> Task:
+    def build(self) -> tuple[Task, list[str] | None]:
         if self.status == "done":
             progress = 100
         elif self.progress is not None:
@@ -122,7 +132,7 @@ class _Builder:
             progress = round(100 * sum(step.done for step in self.steps) / len(self.steps))
         else:
             progress = 0
-        return Task(
+        task = Task(
             id=self.id,
             title=self.title,
             status=self.status,
@@ -133,6 +143,7 @@ class _Builder:
             tags=_tags(**self.fields),
             **self.fields,
         )
+        return task, self.depends_on
 
 
 def _tags(type: str, origin: str, result: str) -> list[str]:
@@ -151,11 +162,15 @@ def parse_plan(text: str) -> list[Wave]:
     goal_lines: list[str] = []
     task: _Builder | None = None
     in_fence = False
+    # What each task says that it depends on, as it is written.
+    written: dict[str, list[str] | None] = {}
 
     def finish_task() -> None:
         nonlocal task
         if task is not None and waves:
-            waves[-1].tasks.append(task.build())
+            built, depends_on = task.build()
+            waves[-1].tasks.append(built)
+            written[built.id] = depends_on
         task = None
 
     def finish_goal() -> None:
@@ -184,7 +199,38 @@ def parse_plan(text: str) -> list[Wave]:
             goal_lines.append(goal.group(1) if goal else line)
     finish_task()
     finish_goal()
+    _resolve_dependencies(waves, written)
     return waves
+
+
+def _resolve_dependencies(waves: list[Wave], written: dict[str, list[str] | None]) -> None:
+    """Fill in what each task depends on:
+
+    - what its "Depends on" line says, without the tasks that are not in the plan or itself;
+    - a task without that line (a plan written before it existed) depends on every task of the
+      wave before, which is how those plans were run;
+    - a validation also depends on every task that comes before it in the plan: it checks them.
+    """
+    tasks = all_tasks(waves)
+    ids = {task.id for task in tasks}
+    before: list[str] = []
+    for index, wave in enumerate(waves):
+        previous = [task.id for task in waves[index - 1].tasks] if index else []
+        for task in wave.tasks:
+            explicit = written.get(task.id)
+            found = previous if explicit is None else explicit
+            if is_validation(waves, task):
+                found = [*before, *found]
+            task.depends_on = [
+                item for item in dict.fromkeys(found) if item in ids and item != task.id
+            ]
+            before.append(task.id)
+
+
+def waiting_for(waves: list[Wave], task: Task) -> list[str]:
+    """The tasks that the task depends on and that are not done yet."""
+    done = {item.id for item in all_tasks(waves) if item.status == "done"}
+    return [item for item in task.depends_on if item not in done]
 
 
 def mark_task(text: str, task_id: str, status: Literal["todo", "doing"]) -> str | None:
@@ -232,6 +278,9 @@ def plan_version(waves: list[Wave]) -> str:
                     task.guidance,
                     [step.text for step in task.steps],
                     task.done_when,
+                    # Only when there are any, so that the plans that were approved before tasks
+                    # had dependencies stay approved.
+                    *([task.depends_on] if task.depends_on else []),
                 ]
                 for task in wave.tasks
             ],
@@ -292,6 +341,7 @@ def _change_task(task_id: str, text: str, files: list[str]) -> str:
 
 - **Status:** todo
 - **Progress:** 0%
+- **Depends on:** none
 - **Type:** change request
 
 **Guidance**
@@ -326,6 +376,7 @@ def append_changes(text: str, changes: list[Change], validation: bool) -> str:
 
 - **Status:** todo
 - **Progress:** 0%
+- **Depends on:** {checked}
 - **Type:** validation
 
 **Guidance**

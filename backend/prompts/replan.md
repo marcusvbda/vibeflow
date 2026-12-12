@@ -20,6 +20,8 @@ that it answers what the user asks below.
   it is, even if it is in the wave being replanned. If what the user asks changes what it did, add
   a new task for that. Every new or changed task starts with status "todo" and progress "0%".
 - Keep the "Type", "Origin" and "Result" lines of the tasks that you keep.
+- Every task has its "Depends on" line, as "How to plan" says. Check it again in the tasks that you
+  keep: a new or changed task may change what they depend on. Do not renumber the tasks.
 - The validation wave stays the last one: new waves go before it. If anything in the plan changed,
   the last validation task is to do again (status "todo", progress "0%", without a "Result" line)
   and checks the new requests too.

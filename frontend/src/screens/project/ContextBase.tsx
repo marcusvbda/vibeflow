@@ -43,11 +43,11 @@ export default function ContextBase({ projectId }: { projectId: string }) {
         <Icon className="mt-0.5 size-[1.1rem] shrink-0 text-brand-soft">{databaseShapes}</Icon>
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="font-semibold text-ink">
-            Context Base
+            Additional Context
           </h2>
           <p className="mt-0.5 text-xs leading-relaxed text-muted">
             Notes every flow of this project reads: decisions, references, guidelines. Markdown
-            files in the project's context folder.
+            files in the project's context folder. The Memory is read by every project.
           </p>
         </div>
         {items.length > 0 && (
@@ -61,7 +61,7 @@ export default function ContextBase({ projectId }: { projectId: string }) {
         <Loading className="py-4" classSpinner="size-5" />
       ) : error ? (
         <p role="alert" className="text-sm text-red-300">
-          Could not load the context base: {error.message}
+          Could not load the additional context: {error.message}
         </p>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-line-strong p-3">
@@ -110,7 +110,7 @@ export default function ContextBase({ projectId }: { projectId: string }) {
       <ConfirmDialog
         open={deleting !== null}
         title="Delete item?"
-        description={`${deleting?.name ?? 'This item'} and its file will be deleted from the context base. This cannot be undone.`}
+        description={`${deleting?.name ?? 'This item'} and its file will be deleted from the additional context. This cannot be undone.`}
         confirmLabel="Delete Item"
         pendingLabel="Deleting..."
         pending={remove.isPending}

@@ -1,5 +1,6 @@
-"""The context base of a project: what all its flows need to know (information, references,
-decisions, guidelines...). Each item is a markdown file with the name that the user gave to it:
+"""The additional context of a project (called "context base" in the code): what all its flows
+need to know (information, references, decisions, guidelines...). Each item is a markdown file
+with the name that the user gave to it:
 
     <workspace>/projects/<project id>/context/<name>.md
 
