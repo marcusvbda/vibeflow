@@ -11,6 +11,7 @@ from backend.routes import (
     context,
     flows,
     health,
+    media,
     memory,
     projects,
     shells,
@@ -21,6 +22,7 @@ from backend.services.actions import ActionNotFound
 from backend.services.auth import require_token
 from backend.services.context import ContextItemNotFound
 from backend.services.flows import FlowNotFound
+from backend.services.media import MediaNotFound
 from backend.services.memory import MemoryNotFound
 from backend.services.projects import ProjectNotFound
 from backend.services.settings import InvalidSettings
@@ -78,6 +80,11 @@ def memory_not_found(_: Request, error: MemoryNotFound) -> JSONResponse:
     return JSONResponse(status_code=404, content={"detail": "Note not found"})
 
 
+@app.exception_handler(MediaNotFound)
+def media_not_found(_: Request, error: MediaNotFound) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": "Image not found"})
+
+
 @app.exception_handler(InvalidSettings)
 def invalid_settings(_: Request, error: InvalidSettings) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(error)})
@@ -108,6 +115,7 @@ api.include_router(flows.active_router)
 api.include_router(context.router)
 api.include_router(actions.router)
 api.include_router(memory.router)
+api.include_router(media.router)
 api.include_router(actions.runs_router)
 api.include_router(shells.router)
 

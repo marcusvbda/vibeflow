@@ -7,19 +7,23 @@ touching any code. The parts that change are written as {{name}} and are filled 
 import re
 from pathlib import Path
 
-from . import context, flows, memory, projects
-from .plan import Task, Wave, all_tasks, is_validation, plan_summary
+from . import context, flows, media, memory, projects
+from .plan import Task, Wave, all_tasks, is_validation, plan_summary, waiting_for
 
 PROMPTS_FOLDER = Path(__file__).resolve().parent.parent / "prompts"
 PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 
 
-def _render(template_name: str, values: dict[str, str]) -> str:
+def _render(template_name: str, values: dict[str, str], flow_folder: Path | None = None) -> str:
     """The template with each {{name}} replaced. A name that has no value is left as it is.
 
     The template is read once: a {{name}} inside a value (such as a description that talks
-    about templates) is text, and it is not replaced.
+    about templates) is text, and it is not replaced. With "flow_folder", the images that the
+    values of the flow link ("media/<name>") are written with their whole path: those of the
+    additional context and of the memory already are, so they do not change.
     """
+    if flow_folder:
+        values = {key: media.absolute_links(value, flow_folder) for key, value in values.items()}
     template = (PROMPTS_FOLDER / f"{template_name}.md").read_text(encoding="utf-8")
     return PLACEHOLDER.sub(lambda match: values.get(match.group(1), match.group(0)), template)
 
@@ -31,7 +35,8 @@ def _context_base(project_id: str) -> str:
         return "(The project has no additional context.)"
     folder = projects.project_context_folder(project_id)
     return "\n\n".join(
-        f"### {item.name}\n\nFile: {folder / (item.id + context.EXTENSION)}\n\n{item.content.strip()}"
+        f"### {item.name}\n\nFile: {folder / (item.id + context.EXTENSION)}\n\n"
+        f"{media.absolute_links(item.content.strip(), folder)}"
         for item in items
     )
 
@@ -42,7 +47,11 @@ def _memory() -> str:
     items = memory.list_memory()
     if not items:
         return ""
-    notes = "\n\n".join(f"### {item.title}\n\n{item.content.strip()}" for item in items)
+    folder = memory.memory_folder()
+    notes = "\n\n".join(
+        f"### {item.title}\n\n{media.absolute_links(item.content.strip(), folder)}"
+        for item in items
+    )
     return (
         "## Memory\n\n"
         "These notes were written by the user for all of their projects, and every run reads them: "
@@ -87,12 +96,39 @@ def _outline(waves: list[Wave], task_id: str) -> str:
         if wave.goal:
             lines.append(f"Goal: {wave.goal}")
         for task in wave.tasks:
-            mark = (
-                "your task" if task.id == task_id else "done" if task.status == "done" else "todo"
-            )
+            mark = "your task" if task.id == task_id else task.status
             after = f" (depends on {', '.join(task.depends_on)})" if task.depends_on else ""
             lines.append(f"- [{mark}] Task {task.id}: {task.title}{after}")
         blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+def _parallel(waves: list[Wave], task_id: str) -> str:
+    """The tasks that other agents may be doing while this one runs: those that are "doing" now,
+    and those that are not done and wait for nothing (the app may start them at any moment,
+    even in the same second as this one). With what each will change, as far as the plan says."""
+    blocks = []
+    for task in all_tasks(waves):
+        if task.id == task_id or task.status == "done":
+            continue
+        if task.status == "doing":
+            when = "running now"
+        elif not waiting_for(waves, task):
+            when = "may start at any moment"
+        else:
+            continue
+        parts = [f"### Task {task.id}: {task.title} ({when})"]
+        if task.guidance:
+            parts.append(task.guidance.strip())
+        if task.steps:
+            parts.append("\n".join(f"- {step.text}" for step in task.steps))
+        blocks.append("\n\n".join(parts))
+    if not blocks:
+        return (
+            "No other task of this plan is running or ready to start. Changes that you did not "
+            "make can still come from the user or from an agent that the app starts later: they "
+            "are not a reason to stop."
+        )
     return "\n\n".join(blocks)
 
 
@@ -137,7 +173,7 @@ def _action_flow(project_id: str, flow_id: str) -> str:
     except OSError:
         plan = ""
     values["plan"] = plan or "(This flow has no plan yet.)"
-    return _render("action-flow", values).strip() + "\n\n"
+    return _render("action-flow", values, Path(values["flow_folder"])).strip() + "\n\n"
 
 
 def action_prompt(
@@ -169,6 +205,7 @@ def task_prompt(project_id: str, flow_id: str, task_id: str) -> str:
     values |= {
         "summary": _plan_summary(values["plan_file"]),
         "outline": _outline(waves, task_id),
+        "parallel": _parallel(waves, task_id),
         "task": _task_text(task),
         "task_id": task.id,
     }
@@ -183,6 +220,7 @@ def task_prompt(project_id: str, flow_id: str, task_id: str) -> str:
                 "wave_id": wave.id,
                 "next_task_id": f"{wave.id}.{last + 1}",
             },
+            Path(values["flow_folder"]),
         )
     # The task that a rework fixes: what it had to deliver.
     reworked = re.search(r"(\d+(?:\.\d+)+)", task.origin)
@@ -192,7 +230,7 @@ def task_prompt(project_id: str, flow_id: str, task_id: str) -> str:
             f"\n\n### What task {original.id} had asked for (it was not met)\n\n"
             f"{_task_text(original)}"
         )
-    return _render("task", values)
+    return _render("task", values, Path(values["flow_folder"]))
 
 
 def _scope(waves: list[Wave], target: str) -> str:
@@ -222,11 +260,17 @@ def plan_prompt(project_id: str, flow_id: str, feedback: str = "", target: str =
     values = _common_values(project_id, flow_id)
     # The default content of the plan: the same shape for every flow.
     template = _render("plan-template", {"flow_name": values["flow_name"]})
-    prompt = _render("plan", {**values, "plan_template": template.strip()})
+    prompt = _render(
+        "plan", {**values, "plan_template": template.strip()}, Path(values["flow_folder"])
+    )
     plan_file = flows.flow_folder(project_id, flow_id) / flows.PLAN_FILE
     if not feedback or not plan_file.is_file():
         return prompt
     current = plan_file.read_text(encoding="utf-8").strip()
     scope = _scope(flows.get_flow(project_id, flow_id).waves, target)
-    replan = _render("replan", {"feedback": feedback, "current_plan": current, "scope": scope})
+    replan = _render(
+        "replan",
+        {"feedback": feedback, "current_plan": current, "scope": scope},
+        Path(values["flow_folder"]),
+    )
     return f"{prompt.strip()}\n\n{replan}"

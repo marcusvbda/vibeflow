@@ -4,6 +4,7 @@ import Icon from '../../components/Icon'
 import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
 import TextField from '../../components/TextField'
+import { saveImages } from '../../services/media'
 import { useSaveMemory, type MemoryItem } from '../../services/memory'
 import { useToastStore } from '../../stores/toast'
 
@@ -24,10 +25,16 @@ function MemoryForm({
   const titleId = useId()
   const errorId = useId()
 
-  function submit(event: React.SubmitEvent<HTMLFormElement>) {
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!title.trim()) return setError('Enter a title for the note.')
     if (!content.trim()) return setError('Enter the content of the note.')
+    // The images first: the text that is saved links them.
+    try {
+      await saveImages({ kind: 'memory' }, content)
+    } catch (failure) {
+      return setError(`The images could not be saved: ${(failure as Error).message}`)
+    }
     save.mutate(
       { id: item?.id, fields: { title: title.trim(), content: content.trim() } },
       {
@@ -68,6 +75,7 @@ function MemoryForm({
         <span className="text-sm font-medium">Content</span>
         <MarkdownEditor
           label="Content"
+          media={{ kind: 'memory' }}
           value={content}
           onChange={(value) => {
             setContent(value)

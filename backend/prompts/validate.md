@@ -109,3 +109,9 @@ keeping the fixed words of the format in English.
 ## Rules
 
 - Do not change the code, and do not commit, push, deploy or send anything to an external service.
+- Images linked in this text (screenshots, mockups) are files on this computer: open them,
+  they are part of what is asked.
+- Other agents may be doing other tasks of the plan (marked [doing] above) at this same moment, in
+  the same code folder. Files that change while you validate are their work: not a reason to stop.
+  Do not run "git checkout", "git restore", "git stash", "git reset" or "git clean". Judge only the
+  tasks that your validation covers; what another task is still changing is not a problem of them.

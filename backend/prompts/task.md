@@ -38,11 +38,35 @@ What was planned:
 {{summary}}
 
 This is the whole plan. Tasks marked [done] are already in the code: read it before you change it,
-and build on what is there. Tasks marked [todo] are not yours: do not do them. The tasks that
-yours depends on are done. The others may not be, and some may be done by other agents at this
-same moment: if yours cannot be done without one of them, say so.
+and build on what is there. Tasks marked [todo] or [doing] are not yours: do not do them. The
+tasks that yours depends on are done. The others may not be.
 
 {{outline}}
+
+## Other agents working at the same time
+
+The app runs the tasks that do not depend on each other at the same time, each in its own session,
+in the same code folder and on the same plan file. These are the tasks that other agents may be
+doing while you do yours (more can start later, as others end):
+
+{{parallel}}
+
+So, while you work:
+
+- **Changes that you did not make are expected.** Files that change, appear or disappear, new
+  entries in "git status" or "git diff", a plan file that moved on: they are the work of these
+  agents (or of the user). They are not an error, and not a reason to stop, to ask, or to report
+  that something is wrong. Go on with your task.
+- **Never undo or overwrite them.** Do not run "git checkout", "git restore", "git stash",
+  "git reset" or "git clean", and do not rewrite a whole file that someone else is changing.
+  Before editing a file, read it again, and change only the lines that your task needs.
+- **Leave their files to them.** If a file is part of another task above, change only what yours
+  needs in it. Do not finish, fix or clean up their part.
+- **Checks that fail because of their work are not yours.** If a build, a test or a lint fails
+  only in what another task is changing (it is half done), do not fix it: wait a little and run
+  it again, or check your part on its own (only your tests, only your files). Say it at the end.
+- Stop only if your task truly cannot be done until another one ends: then leave your task as
+  "doing" and say which task you need and why.
 
 ## Your task
 
@@ -64,10 +88,12 @@ task. Keep every heading and label as it is, so that the app can still read the 
 
 ## Rules
 
-- Other agents may be working at the same time, in the same code and in the same plan file:
+- Other agents work at the same time, in the same code and in the same plan file (see above):
   change only what your task needs, never undo changes that you did not make, and read the plan
   file again right before you edit it.
 - Follow the conventions of the code and the additional context.
+- Images linked in this text (screenshots, mockups) are files on this computer: open them,
+  they are part of what is asked.
 - You work on your own, without asking for approval at each step, so keep strictly to the task:
   no extra features, refactors, dependencies, files or fixes that it does not ask for. If you see
   something else worth doing, say it at the end instead of doing it.

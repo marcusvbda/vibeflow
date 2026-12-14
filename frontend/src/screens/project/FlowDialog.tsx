@@ -4,6 +4,7 @@ import Icon from '../../components/Icon'
 import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
 import { useSaveFlow, type Flow } from '../../services/flows'
+import { saveImages } from '../../services/media'
 import { useToastStore } from '../../stores/toast'
 import TextField from '../../components/TextField'
 
@@ -33,7 +34,16 @@ function FlowForm({
     save.mutate(
       { id: flow?.id, fields: { name: name.trim(), description: description.trim() } },
       {
-        onSuccess: (saved) => {
+        onSuccess: async (saved) => {
+          // A new flow has a folder only now, and a new name moved it: the images go to it.
+          await saveImages({ kind: 'flow', projectId, flowId: saved.id }, description).catch(
+            (failure: Error) =>
+              showToast({
+                tone: 'error',
+                title: 'Images not saved',
+                description: `The flow was saved, but not its images: ${failure.message}`,
+              }),
+          )
           onSaved?.(saved)
           showToast({
             title: flow ? 'Flow updated' : 'Flow created',
@@ -71,6 +81,7 @@ function FlowForm({
         <span className="text-sm font-medium">Description</span>
         <MarkdownEditor
           label="Description"
+          media={{ kind: 'flow', projectId, flowId: flow?.id }}
           value={description}
           onChange={(value) => {
             setDescription(value)

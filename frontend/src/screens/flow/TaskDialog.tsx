@@ -4,6 +4,7 @@ import Markdown from '../../components/Markdown'
 import Modal from '../../components/Modal'
 import ProgressBar from '../../components/ProgressBar'
 import type { Task } from '../../services/flows'
+import type { MediaTarget } from '../../services/media'
 import { readableGuidance } from './readableGuidance'
 import { taskList } from './progress'
 import { documentShapes } from '../../components/Icon'
@@ -25,7 +26,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Details({ task }: { task: Task }) {
+function Details({ task, media }: { task: Task; media: MediaTarget }) {
   return (
     // Only the text scrolls, so the title, the close button and the run stay in view.
     <div
@@ -37,7 +38,10 @@ function Details({ task }: { task: Task }) {
         <div className="flex flex-col gap-6">
           {task.guidance && (
             <Section title="Guidance">
-              <Markdown className="[&_li]:pl-1 [&_li]:leading-7 [&_li]:marker:text-brand [&_p]:leading-7 [&_ul]:space-y-3 [&_ul]:pl-5">
+              <Markdown
+                media={media}
+                className="[&_li]:pl-1 [&_li]:leading-7 [&_li]:marker:text-brand [&_p]:leading-7 [&_ul]:space-y-3 [&_ul]:pl-5"
+              >
                 {readableGuidance(task.guidance)}
               </Markdown>
             </Section>
@@ -91,7 +95,7 @@ function Details({ task }: { task: Task }) {
 }
 
 // The terminal of the task, when it has one, and the details, one at a time.
-function Body({ task, terminal }: { task: Task; terminal: ReactNode }) {
+function Body({ task, terminal, media }: { task: Task; terminal: ReactNode; media: MediaTarget }) {
   const [view, setView] = useState<'terminal' | 'details'>('terminal')
   const shown = terminal ? view : 'details'
 
@@ -112,7 +116,7 @@ function Body({ task, terminal }: { task: Task; terminal: ReactNode }) {
       )}
       {/* Hidden, not removed: it keeps its output while the details are read. */}
       {terminal && <div className={shown === 'terminal' ? '' : 'hidden'}>{terminal}</div>}
-      {shown === 'details' && <Details task={task} />}
+      {shown === 'details' && <Details task={task} media={media} />}
     </div>
   )
 }
@@ -124,9 +128,12 @@ export default function TaskDialog({
   open,
   terminal,
   footer,
+  media,
   onClose,
 }: {
   task: Task
+  // Where the images that its guidance links are: the media folder of the flow.
+  media: MediaTarget
   open: boolean
   terminal?: ReactNode
   footer: ReactNode
@@ -166,7 +173,7 @@ export default function TaskDialog({
         </ul>
       )}
 
-      <Body key={task.id} task={task} terminal={terminal} />
+      <Body key={task.id} task={task} terminal={terminal} media={media} />
 
       <div className="mt-5 shrink-0 border-t border-line pt-4">{footer}</div>
     </Modal>

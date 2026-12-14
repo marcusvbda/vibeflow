@@ -182,6 +182,11 @@ class Pending(Camel):
     changes: int = 0
     # Flows and actions with a run that stopped with an error.
     stopped: int = 0
+    # Its flows: those that a provider is working on now (on the plan or on the tasks), those
+    # still open and not running, and those completed (the user approved what they changed).
+    flows_running: int = 0
+    flows_pending: int = 0
+    flows_completed: int = 0
 
 
 @dataclass
@@ -325,6 +330,7 @@ def pending() -> list[Pending]:
     active = active_runs()
     # A plan that is being written cannot be approved yet.
     planning = {(run.project_id, run.flow_id) for run in active if run.kind == "plan"}
+    running = {(run.project_id, run.flow_id) for run in active if run.kind != "action"}
     found = []
     for project in load_settings().get("projects", []):
         project_id = project["id"]
@@ -340,6 +346,12 @@ def pending() -> list[Pending]:
         for flow in listed:
             tasks = all_tasks(as_it_runs(project_id, flow).waves)
             item.stopped += flow.stopped_with_error
+            if flow.approved:
+                item.flows_completed += 1
+            elif (project_id, flow.id) in running:
+                item.flows_running += 1
+            else:
+                item.flows_pending += 1
             if tasks and all(task.status == "done" for task in tasks):
                 item.changes += not flow.approved
             elif flow.plan_version and not flow.plan_approved:

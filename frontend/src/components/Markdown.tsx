@@ -1,6 +1,22 @@
-import type { ComponentProps } from 'react'
+import { useMemo, type ComponentProps } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { useMediaSrc, type MediaTarget } from '../services/media'
+
+// An image is not loaded: its address can be of any server, and nothing leaves this computer
+// by opening a text. It is a link, to open if wanted.
+function ImageLink({ src, alt }: { src?: string; alt?: string }) {
+  return (
+    <a
+      className="text-brand-soft underline-offset-2 hover:underline"
+      href={src}
+      target="_blank"
+      rel="noreferrer"
+    >
+      Image: {alt || 'open'}
+    </a>
+  )
+}
 
 const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
   h1: (props) => <h1 className="mt-5 mb-2 text-2xl font-bold first:mt-0" {...props} />,
@@ -27,18 +43,7 @@ const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
       {...props}
     />
   ),
-  // An image is not loaded: its address can be of any server, and nothing leaves this computer
-  // by opening a text. It is a link, to open if wanted.
-  img: ({ src, alt }) => (
-    <a
-      className="text-brand-soft underline-offset-2 hover:underline"
-      href={typeof src === 'string' ? src : undefined}
-      target="_blank"
-      rel="noreferrer"
-    >
-      Image: {alt || 'open'}
-    </a>
-  ),
+  img: ({ src, alt }) => <ImageLink src={typeof src === 'string' ? src : undefined} alt={alt} />,
   hr: () => <hr className="my-4 border-line" />,
   pre: (props) => (
     <pre
@@ -67,17 +72,55 @@ const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
   input: (props) => <input className="mr-2 accent-brand" {...props} />,
 }
 
-// Shows markdown. It never runs HTML that is inside the text.
+// An image of the media folder of the text (pasted in an editor): it is on this computer, so it
+// is shown. Any other image stays a link.
+function MediaImage({ media, src, alt }: { media: MediaTarget; src?: string; alt?: string }) {
+  const image = useMediaSrc(media, src)
+  if (!image.isMedia) return <ImageLink src={src} alt={alt} />
+  if (image.missing) return <span className="text-sm text-muted">Image not found: {src}</span>
+  if (!image.src) return <span className="text-sm text-muted">Loading image...</span>
+  return (
+    <a href={image.src} target="_blank" rel="noreferrer" className="my-2 block w-fit">
+      <img
+        src={image.src}
+        alt={alt ?? ''}
+        className="max-h-96 max-w-full rounded-lg border border-line object-contain"
+      />
+    </a>
+  )
+}
+
+// Shows markdown. It never runs HTML that is inside the text. With "media", it shows the images
+// that the text links in its media folder ("media/<name>").
 export default function Markdown({
   children,
   className = '',
+  media,
 }: {
   children: string
   className?: string
+  media?: MediaTarget
 }) {
+  const mediaKey = media ? JSON.stringify(media) : ''
+  const components = useMemo<typeof elements>(
+    () =>
+      mediaKey
+        ? {
+            ...elements,
+            img: ({ src, alt }) => (
+              <MediaImage
+                media={JSON.parse(mediaKey)}
+                src={typeof src === 'string' ? src : undefined}
+                alt={alt}
+              />
+            ),
+          }
+        : elements,
+    [mediaKey],
+  )
   return (
     <div className={`min-w-0 wrap-break-word ${className}`}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={elements}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {children}
       </ReactMarkdown>
     </div>

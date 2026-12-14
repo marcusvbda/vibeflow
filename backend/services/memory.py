@@ -49,6 +49,11 @@ def _folder() -> Path:
     return Path(workspace) / "memory"
 
 
+def memory_folder() -> Path:
+    """The folder of the notes (it may not exist yet)."""
+    return _folder()
+
+
 def _file(folder: Path, item_id: str) -> Path:
     if not is_file_name(item_id):
         raise MemoryNotFound(item_id)

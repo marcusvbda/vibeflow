@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import Breadcrumb, { type Crumb } from './Breadcrumb'
+import { arrowLeftPath } from './Icon'
+import IconButton from './IconButton'
 
 // The layout of every screen: a top bar that never scrolls, and the content under it, which does.
 //
@@ -12,6 +15,7 @@ export default function PageShell({
   title,
   subtitle,
   crumbs,
+  back,
   control,
   actions,
   toolbar,
@@ -23,6 +27,8 @@ export default function PageShell({
   subtitle?: ReactNode
   // The way back to the screens above this one. The title is the current one, so it is not a crumb.
   crumbs?: Crumb[]
+  // An arrow before the title, to the screen that this one came from (where it says "label").
+  back?: { to: string; label: string }
   // The screen's main control, between the title and the actions (a search field).
   control?: ReactNode
   actions?: ReactNode
@@ -34,6 +40,7 @@ export default function PageShell({
   children: ReactNode
 }) {
   const scroller = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
   const [scrolled, setScrolled] = useState(false)
   const measure = wide ? 'max-w-[110rem]' : 'max-w-6xl'
 
@@ -54,6 +61,11 @@ export default function PageShell({
         }`}
       >
         <div className={`mx-auto flex w-full ${measure} flex-wrap items-center gap-x-6 gap-y-3`}>
+          {back && (
+            <IconButton variant="glass" label={back.label} onClick={() => navigate(back.to)}>
+              <path d={arrowLeftPath} />
+            </IconButton>
+          )}
           <div className="min-w-0 flex-1 basis-56">
             {crumbs && <Breadcrumb items={crumbs} />}
             <h1

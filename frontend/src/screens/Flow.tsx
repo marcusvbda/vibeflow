@@ -44,6 +44,8 @@ import { useWorkingProviders } from './flow/useWorkingProviders'
 import WaveSection from './flow/WaveSection'
 import DeleteFlowDialog from './project/DeleteFlowDialog'
 import FlowDialog from './project/FlowDialog'
+import { saveImages } from '../services/media'
+import { useToastStore } from '../stores/toast'
 
 function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const [editing, setEditing] = useState(false)
@@ -84,6 +86,9 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const queryClient = useQueryClient()
   const { data: runs = [] } = useRuns(project.id, flow.id)
   const startRun = useStartRun(project.id, flow.id)
+  const showToast = useToastStore((state) => state.show)
+  // Where the images of its texts are: its media folder.
+  const media = { kind: 'flow', projectId: project.id, flowId: flow.id } as const
   const stopRun = useStopRun(project.id, flow.id)
   const finishRun = useFinishRun(project.id, flow.id)
   // The "Run All Waves" that the user is being asked about stopping.
@@ -335,9 +340,21 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     })
   }
 
-  function confirmRun() {
+  async function confirmRun() {
     if (!asking) return
     const { kind, target, choice, feedback: changes } = asking
+    // The images pasted in what to replan go to the flow first: the provider opens them.
+    try {
+      await saveImages(media, changes ?? '')
+    } catch (failure) {
+      setAsking(null)
+      showToast({
+        tone: 'error',
+        title: 'Could not replan',
+        description: `The images could not be saved: ${(failure as Error).message}`,
+      })
+      return
+    }
     setAsking(null)
     setReplan((current) => ({ ...current, open: false }))
     if (kind === 'wave') setOpenIds(new Set([...openIds, target]))
@@ -586,7 +603,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       }
     >
       {flow.description.trim() && (
-        <CollapsibleMarkdown collapsedHeight={84} className="max-w-4xl text-ink-2">
+        <CollapsibleMarkdown collapsedHeight={84} className="max-w-4xl text-ink-2" media={media}>
           {flow.description}
         </CollapsibleMarkdown>
       )}
@@ -691,6 +708,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       {dialogTask && (
         <TaskDialog
           task={dialogTask}
+          media={media}
           open={dialog.open}
           terminal={taskTerminal(dialogTask.id)}
           footer={taskFooter(dialogTask.id)}
@@ -710,6 +728,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         title={`What should change in ${replanName}?`}
         feedback={feedback}
         onFeedback={(text) => setNotes({ key: notesKey, text })}
+        media={media}
         settings={
           working.length === 0 ? (
             <NoProvider hasProviders={providers.length > 0} />

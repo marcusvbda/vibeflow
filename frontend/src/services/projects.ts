@@ -18,6 +18,10 @@ export interface Pending {
   changes: number
   // Flows and actions with a run that stopped with an error.
   stopped: number
+  // Its flows: those a provider works on now, those still open, and those completed.
+  flowsRunning: number
+  flowsPending: number
+  flowsCompleted: number
 }
 
 export function usePending() {

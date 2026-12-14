@@ -54,7 +54,9 @@ references and guidelines: follow them. They are also files in {{context_folder}
    the plan or this conversation. Name the real files, functions and patterns, and say how the
    result is checked. A person reads it too: a short opening, then a list with one idea in each
    item, never one long paragraph. Everything an agent needs to do the task without asking
-   questions must be there.
+   questions must be there. If the description shows images (links to files in the media folder
+   of the flow), open them: they are part of what is asked. In the guidance of a task that needs
+   one, link it as "media/<name>", as the description does.
 6. Do not invent requirements. If something in the description is unclear, choose the simplest
    reading, and say what you assumed in the Summary.
 7. Always end the plan with a validation wave, however small the plan is. It is the last wave, it

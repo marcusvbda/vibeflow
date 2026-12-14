@@ -6,6 +6,7 @@ import IconButton from '../../components/IconButton'
 import Markdown from '../../components/Markdown'
 import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
+import { saveImages } from '../../services/media'
 import { useAddChanges } from '../../services/review'
 import { useChangesStore, type DraftChange } from '../../stores/changes'
 
@@ -53,6 +54,9 @@ export default function ChangeRequests({
   const [validation, setValidation] = useState(true)
   const [asking, setAsking] = useState(false)
   const filesId = useId()
+  // The images pasted in the requests go to the flow, where its plan links them.
+  const media = { kind: 'flow', projectId, flowId } as const
+  const [imagesError, setImagesError] = useState('')
 
   const written = form.text.trim()
   // The list as it would be sent: what is still in the box goes too.
@@ -82,8 +86,14 @@ export default function ChangeRequests({
     if (form.id === id) onForm(emptyChange)
   }
 
-  function confirm() {
+  async function confirm() {
     setAsking(false)
+    setImagesError('')
+    try {
+      await saveImages(media, pending.map((item) => item.text).join('\n'))
+    } catch (failure) {
+      return setImagesError(`The images could not be saved: ${(failure as Error).message}`)
+    }
     addChanges.mutate(
       { requests: pending.map(({ text, files }) => ({ text, files })), validation },
       {
@@ -110,7 +120,7 @@ export default function ChangeRequests({
                 >
                   <span className="shrink-0 font-semibold text-muted">{index + 1}.</span>
                   <div className="min-w-0 flex-1 wrap-anywhere">
-                    <Markdown>{draft.text}</Markdown>
+                    <Markdown media={media}>{draft.text}</Markdown>
                     {draft.files.length > 0 && (
                       <ul aria-label="Files" className="mt-1 flex flex-wrap gap-1.5">
                         {draft.files.map((file) => (
@@ -142,6 +152,7 @@ export default function ChangeRequests({
 
           <MarkdownEditor
             label="What should change"
+            media={media}
             value={form.text}
             onChange={(text) => onForm({ ...form, text })}
             placeholder={
@@ -212,6 +223,11 @@ export default function ChangeRequests({
             </Button>
           </div>
           {blockedBy && <p className="text-right text-sm text-muted">{blockedBy}</p>}
+          {imagesError && (
+            <p role="alert" className="text-right text-sm text-red-300">
+              {imagesError}
+            </p>
+          )}
         </div>
       </Modal>
 

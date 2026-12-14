@@ -50,7 +50,10 @@ export default function PlanReader({
           </p>
         ) : data ? (
           // The whole plan: this window is opened to read it, and it scrolls.
-          <Markdown className="[&_h2]:mt-8 [&_h2]:border-t [&_h2]:border-line [&_h2]:pt-6 [&_h3]:mt-6">
+          <Markdown
+            media={{ kind: 'flow', projectId, flowId: flow.id }}
+            className="[&_h2]:mt-8 [&_h2]:border-t [&_h2]:border-line [&_h2]:pt-6 [&_h3]:mt-6"
+          >
             {data.markdown}
           </Markdown>
         ) : (

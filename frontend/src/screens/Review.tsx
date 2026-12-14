@@ -22,6 +22,7 @@ import { useFlow, type Flow } from '../services/flows'
 import { useApproveChanges, useMarkReviewed, useReview } from '../services/review'
 import { useRuns } from '../services/run'
 import { useChangesStore } from '../stores/changes'
+import { useToastStore } from '../stores/toast'
 import { flowStats } from './flow/progress'
 import DiffView from './review/DiffView'
 import FileTree from './review/FileTree'
@@ -40,6 +41,7 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const [form, setForm] = useState(emptyChange)
   const drafts = useChangesStore((state) => state.drafts[`${project.id}/${flow.id}`]?.length ?? 0)
   const navigate = useNavigate()
+  const showToast = useToastStore((state) => state.show)
   const flowPath = `/projects/${project.id}/flows/${encodeURIComponent(flow.id)}`
 
   // While something runs, what it changes appears; and once more when it ends.
@@ -97,6 +99,7 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
         { label: project.name, to: `/projects/${project.id}` },
         { label: flow.name, to: flowPath },
       ]}
+      back={{ to: flowPath, label: 'Back to the waves' }}
       title="Code Review"
       subtitle={
         files.length > 0 ? (
@@ -260,7 +263,13 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
         confirmLabel="Approve changes"
         onConfirm={() => {
           setApproving(false)
-          approve.mutate()
+          approve.mutate(undefined, {
+            // Done: back to the waves of the flow, which now show it completed.
+            onSuccess: () => {
+              showToast({ title: 'Flow approved', description: flow.name })
+              navigate(flowPath)
+            },
+          })
         }}
         onCancel={() => setApproving(false)}
       />

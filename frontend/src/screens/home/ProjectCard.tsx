@@ -11,6 +11,7 @@ import Icon, {
 import Monogram from '../../components/Monogram'
 import PathChip from '../../components/PathChip'
 import PendingTag from '../../components/PendingTag'
+import Pill from '../../components/Pill'
 import type { SavedProject } from '../../services/bootstrap'
 import type { Pending } from '../../services/projects'
 
@@ -32,6 +33,13 @@ export default function ProjectCard({
   onDelete: () => void
 }) {
   const { attention = 0, plans = 0, changes = 0, stopped = 0 } = pending ?? {}
+  const { flowsRunning = 0, flowsPending = 0, flowsCompleted = 0 } = pending ?? {}
+  // Its flows in numbers: only what it has, in the order of the tabs of the project.
+  const counts = [
+    [flowsRunning, 'running'],
+    [flowsPending, 'pending'],
+    [flowsCompleted, 'completed'],
+  ].filter(([count]) => count) as [number, string][]
 
   return (
     <li
@@ -41,12 +49,19 @@ export default function ProjectCard({
       <Monogram name={project.name} />
       <div className="min-w-0 flex-1 basis-56">
         {/* Its "after" covers the whole row: a click anywhere on it opens the project. */}
-        <Link
-          to={`/projects/${project.id}`}
-          className="block truncate text-base font-semibold text-ink outline-none after:absolute after:inset-0 after:rounded-xl"
-        >
-          {project.name}
-        </Link>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <Link
+            to={`/projects/${project.id}`}
+            className="min-w-0 truncate text-base font-semibold text-ink outline-none after:absolute after:inset-0 after:rounded-xl"
+          >
+            {project.name}
+          </Link>
+          {flowsRunning > 0 && (
+            <Pill tone="brand" spinning role="status">
+              Running
+            </Pill>
+          )}
+        </div>
         {project.description && (
           <p className="truncate text-sm text-muted">{project.description}</p>
         )}
@@ -54,6 +69,25 @@ export default function ProjectCard({
         <div className="mt-1 max-w-full">
           <PathChip path={project.path} label={`${project.name} project folder`} copy={false} />
         </div>
+        {pending && (
+          <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
+            {counts.length === 0 ? (
+              <span>No flows yet</span>
+            ) : (
+              <>
+                <span>
+                  {flowsRunning + flowsPending + flowsCompleted}{' '}
+                  {flowsRunning + flowsPending + flowsCompleted === 1 ? 'flow' : 'flows'}
+                </span>
+                {counts.map(([count, label]) => (
+                  <span key={label}>
+                    {count} {label}
+                  </span>
+                ))}
+              </>
+            )}
+          </p>
+        )}
       </div>
 
       {attention + plans + changes + stopped > 0 && (

@@ -4,6 +4,7 @@ import Icon, { trashPath } from '../../components/Icon'
 import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
 import { useSaveContextItem, type ContextItem } from '../../services/context'
+import { saveImages } from '../../services/media'
 import { useToastStore } from '../../stores/toast'
 import TextField from '../../components/TextField'
 
@@ -28,11 +29,18 @@ function ItemForm({
   const showToast = useToastStore((state) => state.show)
   const nameId = useId()
   const errorId = useId()
+  const media = { kind: 'context', projectId } as const
 
-  function submit(event: React.SubmitEvent<HTMLFormElement>) {
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!name.trim()) return setError('Enter a name for the item.')
     if (!content.trim()) return setError('Enter the content of the item.')
+    // The images first: the text that is saved links them.
+    try {
+      await saveImages(media, content)
+    } catch (failure) {
+      return setError(`The images could not be saved: ${(failure as Error).message}`)
+    }
     save.mutate(
       { id: item?.id, fields: { name: name.trim(), content: content.trim() } },
       {
@@ -74,6 +82,7 @@ function ItemForm({
         <span className="text-sm font-medium">Content</span>
         <MarkdownEditor
           label="Content"
+          media={media}
           value={content}
           onChange={(value) => {
             setContent(value)
