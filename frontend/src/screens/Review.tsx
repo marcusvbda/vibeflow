@@ -27,6 +27,7 @@ import { flowStats } from './flow/progress'
 import DiffView from './review/DiffView'
 import FileTree from './review/FileTree'
 import ChangeRequests, { emptyChange } from './review/ChangeRequests'
+import RunAction from './project/RunAction'
 import EmptyState from '../components/EmptyState'
 
 function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
@@ -116,6 +117,8 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
       actions={
         <>
           <TerminalButton projectId={project.id} />
+          {/* Same as in the flow: the prompt carries the flow, its waves and where each task is. */}
+          <RunAction project={project} flow={flow} />
           <Button
             variant="glass"
             onClick={() => requestChange()}
