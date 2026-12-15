@@ -17,7 +17,7 @@ import ProvidersBar from './ProvidersBar'
 // "also": other routes that belong to the item (a project is inside Projects).
 const items: { to: string; label: string; icon: ReactNode; end?: boolean; also?: string }[] = [
   { to: '/', label: 'Projects', icon: <path d={folderPath} />, end: true, also: '/projects' },
-  { to: '/actions', label: 'Actions', icon: <path d={boltPath} /> },
+  { to: '/prompts', label: 'Prompts', icon: <path d={boltPath} /> },
   { to: '/memory', label: 'Memory', icon: <path d={memoryPath} /> },
   { to: '/providers', label: 'AI Providers', icon: <path d={terminalPath} /> },
   { to: '/settings', label: 'Settings', icon: gearShapes },

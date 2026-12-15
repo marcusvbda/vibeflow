@@ -61,7 +61,7 @@ export default function Settings() {
       <Group title="Folders">
         <Row
           title="Workspace"
-          description="VibeFlow's own configuration: the app, your providers and your actions."
+          description="VibeFlow's own configuration: the app, your providers and your prompts."
         >
           <PathChip path={workspaceDir} label="workspace folder" />
         </Row>

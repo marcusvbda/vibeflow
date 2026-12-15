@@ -72,7 +72,7 @@ export default function App() {
               <Route path="projects/:projectId" element={<Project />} />
               <Route path="projects/:projectId/flows/:flowId" element={<Flow />} />
               <Route path="projects/:projectId/flows/:flowId/review" element={<Review />} />
-              <Route path="actions" element={<Actions />} />
+              <Route path="prompts" element={<Actions />} />
               <Route path="memory" element={<Memory />} />
               <Route path="providers" element={<Providers />} />
               <Route path="settings" element={<Settings />} />

@@ -32,7 +32,7 @@ export default function Actions() {
     if (!deleting) return
     remove.mutate(deleting.id, {
       onSuccess: () => {
-        showToast({ title: 'Action deleted', description: `${deleting.name} was removed.` })
+        showToast({ title: 'Prompt deleted', description: `${deleting.name} was removed.` })
         setDeleting(null)
       },
     })
@@ -43,17 +43,17 @@ export default function Actions() {
       <Icon>
         <path d={plusPath} />
       </Icon>
-      New Action
+      New Prompt
     </Button>
   )
 
   return (
     <PageShell
-      title="Actions"
-      subtitle="Instructions you write once and run on any project or flow, from its Run Action button."
+      title="Prompts"
+      subtitle="Instructions you write once and run on any project or flow, from its Run Prompt button."
       control={
         items.length > 0 && (
-          <SearchInput value={search} onChange={setSearch} placeholder="Search actions" shortcut />
+          <SearchInput value={search} onChange={setSearch} placeholder="Search prompts" shortcut />
         )
       }
       actions={items.length > 0 && newAction}
@@ -62,17 +62,17 @@ export default function Actions() {
         <Loading className="py-16" />
       ) : error ? (
         <p role="alert" className="py-10 text-center text-red-300">
-          Could not load the actions: {error.message}
+          Could not load the prompts: {error.message}
         </p>
       ) : items.length === 0 ? (
-        <EmptyState icon={<path d={boltPath} />} title="No actions yet" action={newAction}>
-          An action is an instruction that you write once, such as a review or release notes, and
-          run on any project or flow.
+        <EmptyState icon={<path d={boltPath} />} title="No prompts yet" action={newAction}>
+          A prompt is an instruction that you write once, such as a review or release notes, and run
+          on any project or flow.
         </EmptyState>
       ) : found.length === 0 ? (
         <EmptyState
           icon={searchShapes}
-          title={`No action matches “${search.trim()}”`}
+          title={`No prompt matches “${search.trim()}”`}
           action={
             <Button variant="secondary" onClick={() => setSearch('')}>
               Clear search
@@ -140,9 +140,9 @@ export default function Actions() {
       />
       <ConfirmDialog
         open={deleting !== null}
-        title="Delete action?"
-        description={`${deleting?.name ?? 'This action'} and its file will be deleted. This cannot be undone.`}
-        confirmLabel="Delete Action"
+        title="Delete prompt?"
+        description={`${deleting?.name ?? 'This prompt'} and its file will be deleted. This cannot be undone.`}
+        confirmLabel="Delete Prompt"
         pendingLabel="Deleting..."
         pending={remove.isPending}
         error={remove.error?.message}

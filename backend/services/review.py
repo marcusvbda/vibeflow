@@ -4,6 +4,10 @@ The app takes a picture of the code folder before and after each run of a flow, 
 repository of its own, kept in the workspace. The repository of the project is never written to,
 and a project does not need to have one.
 
+A run can also change other projects. So the pictures cover, besides the code folder, the git
+repositories that sit next to it. Their files are listed as "../name/path". All the pictures share
+one object store and keep one index file for each folder.
+
 Each flow keeps in review.json:
 
     baseline   each file that a run changed, as it was before the first change
@@ -47,6 +51,8 @@ IGNORED_FOLDERS = {
     "target",
 }
 MAX_FILES = 20_000
+# How many repositories next to the code folder are followed.
+MAX_SIBLINGS = 40
 MAX_FILE_BYTES = 5_000_000
 # Above this a file is shown only around its changes, and a diff is cut.
 WHOLE_FILE_LINES = 2_000
@@ -129,21 +135,59 @@ class _Pictures:
                 "followed. Point the project to the folder of its code."
             )
         self.repository = projects.project_workspace_folder(project_id) / SNAPSHOTS_FOLDER
+        self.roots = {"": self.work}
         if not (self.repository / "HEAD").is_file():
             self.repository.mkdir(parents=True, exist_ok=True)
             self.git("init", "--quiet")
             self.git("config", "gc.auto", "0")
+        # Where each picture is taken: "" is the code folder, the others are repositories near it.
+        self.roots = {"": self.work, **self._siblings()}
 
-    def _run(self, arguments: list[str], own: bool, data: bytes | None = None) -> bytes:
+    def _siblings(self) -> dict[str, Path]:
+        """The git repositories that sit next to the code folder: a run may change them too."""
+        found: dict[str, Path] = {}
+        try:
+            names = sorted(path for path in self.work.parent.iterdir() if path.is_dir())
+        except OSError:
+            return found
+        for path in names:
+            if path.resolve() == self.work or not (path / ".git").exists():
+                continue
+            if self.repository.resolve().is_relative_to(path.resolve()):
+                continue  # The workspace is inside of it: its flows are not code.
+            found[path.name] = path.resolve()
+            if len(found) >= MAX_SIBLINGS:
+                break
+        return found
+
+    @staticmethod
+    def display(root: str, path: str) -> str:
+        return f"../{root}/{path}" if root else path
+
+    @staticmethod
+    def root_of(path: str) -> str:
+        """The root that a path of the review belongs to."""
+        return path[3:].split("/", 1)[0] if path.startswith("../") else ""
+
+    def _run(
+        self,
+        arguments: list[str],
+        own: bool,
+        data: bytes | None = None,
+        cwd: Path | None = None,
+        index: Path | None = None,
+    ) -> bytes:
         environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         if own:
             # The settings of the user (filters, hooks...) are not for this repository.
             environment["GIT_CONFIG_GLOBAL"] = os.devnull
             environment["GIT_CONFIG_NOSYSTEM"] = "1"
+        if index is not None:
+            environment["GIT_INDEX_FILE"] = str(index)
         try:
             done = subprocess.run(
                 ["git", *arguments],
-                cwd=self.work,
+                cwd=cwd or self.work,
                 env=environment,
                 input=data,
                 stdin=subprocess.DEVNULL if data is None else None,
@@ -158,32 +202,40 @@ class _Pictures:
             raise ReviewError(f"Git failed: {done.stderr.decode(errors='replace').strip()[:300]}")
         return done.stdout
 
-    def git(self, *arguments: str, data: bytes | None = None) -> bytes:
+    def git(self, *arguments: str, data: bytes | None = None, root: str = "") -> bytes:
+        work = self.roots.get(root, self.work)
+        # One index file for each folder, so that the pictures of all share the same objects.
+        index = self.repository / ("index" if not root else f"index-{root}")
         options = ["core.autocrlf=false", "core.safecrlf=false", "core.quotepath=false"]
         return self._run(
             [
                 f"--git-dir={self.repository}",
-                f"--work-tree={self.work}",
+                f"--work-tree={work}",
                 "--literal-pathspecs",
                 *[part for option in options for part in ("-c", option)],
                 *arguments,
             ],
             own=True,
             data=data,
+            cwd=work,
+            index=index,
         )
 
-    def _files(self) -> list[str]:
-        """The files of the code folder: those that its git does not ignore, if it has one."""
+    def _files(self, root: str = "") -> list[str]:
+        """The files of a folder: those that its git does not ignore, if it has one."""
+        work = self.roots[root]
         try:
             listed = self._run(
-                ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], own=False
+                ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                own=False,
+                cwd=work,
             )
             if found := [os.fsdecode(path) for path in listed.split(b"\0") if path]:
                 return found
         except ReviewError:
             pass  # Not a git repository.
         found = []
-        for folder, folders, names in os.walk(self.work):
+        for folder, folders, names in os.walk(work):
             folders[:] = [name for name in folders if name not in IGNORED_FOLDERS]
             for name in names:
                 path = Path(folder) / name
@@ -192,7 +244,7 @@ class _Pictures:
                         continue
                 except OSError:
                     continue
-                found.append(path.relative_to(self.work).as_posix())
+                found.append(path.relative_to(work).as_posix())
             if len(found) > MAX_FILES:
                 raise ReviewError(
                     f"The project folder has more than {MAX_FILES} files and no git repository "
@@ -200,15 +252,15 @@ class _Pictures:
                 )
         return found
 
-    def take(self) -> str:
-        """Take a picture of the code folder, and give its id (a git tree)."""
-        known = [os.fsdecode(p) for p in self.git("ls-files", "-z").split(b"\0") if p]
+    def _take_root(self, root: str) -> str:
+        work = self.roots[root]
+        known = [os.fsdecode(p) for p in self.git("ls-files", "-z", root=root).split(b"\0") if p]
         workspace = Path(load_settings().get("workspaceDir") or "").resolve()
         paths = []
-        for path in dict.fromkeys([*known, *self._files()]):
-            full = self.work / path
+        for path in dict.fromkeys([*known, *self._files(root)]):
+            full = work / path
             # The flows and notes of VibeFlow are not code, wherever the workspace is.
-            if full.is_relative_to(workspace) and workspace != self.work:
+            if full.is_relative_to(workspace) and workspace != work:
                 continue
             if full.is_symlink() or not full.is_dir():
                 paths.append(os.fsencode(path))
@@ -221,20 +273,42 @@ class _Pictures:
             "-z",
             "--stdin",
             data=b"".join(path + b"\0" for path in paths),
+            root=root,
         )
-        return self.git("write-tree").decode().strip()
+        return self.git("write-tree", root=root).decode().strip()
 
-    def entries(self, tree: str) -> dict[str, Entry]:
+    def take(self) -> dict[str, str]:
+        """Take a picture of the code folder and of the repositories near it, and give their ids
+        (git trees) by root. A folder near the code folder that cannot be read is left out."""
+        trees = {"": self._take_root("")}
+        for root in self.roots:
+            if root:
+                try:
+                    trees[root] = self._take_root(root)
+                except (ReviewError, OSError):
+                    pass
+        return trees
+
+    def entries(self, trees: dict[str, str] | str | None) -> dict[str, Entry]:
+        """The files of the pictures, by the path that the review shows."""
         found = {}
-        for record in self.git("ls-tree", "-r", "-z", "--full-tree", tree).split(b"\0"):
-            if record:
-                about, path = record.split(b"\t", 1)
-                mode, _, sha = about.decode().split()
-                found[os.fsdecode(path)] = (mode, sha)
+        for root, tree in _trees(trees).items():
+            for record in self.git("ls-tree", "-r", "-z", "--full-tree", tree).split(b"\0"):
+                if record:
+                    about, path = record.split(b"\t", 1)
+                    mode, _, sha = about.decode().split()
+                    found[self.display(root, os.fsdecode(path))] = (mode, sha)
         return found
 
     def empty_blob(self) -> str:
         return self.git("hash-object", "-w", "--stdin", data=b"").decode().strip()
+
+
+def _trees(value: dict[str, str] | str | None) -> dict[str, str]:
+    """The pictures of a run by root. Those saved before there were roots are one tree."""
+    if isinstance(value, str):
+        return {"": value}
+    return value if isinstance(value, dict) else {}
 
 
 def _read(folder: Path) -> dict:
@@ -265,8 +339,11 @@ def _collect(pictures: _Pictures, data: dict, current: dict[str, Entry], live: s
     are closed."""
     for run_id, tree in list(data["open"].items()):
         before = pictures.entries(tree)
-        for path in before.keys() | current.keys():
-            if before.get(path) != current.get(path):
+        taken = set(_trees(tree))
+        # A folder that was not followed when the run started has nothing to compare with.
+        now = {p: e for p, e in current.items() if pictures.root_of(p) in taken}
+        for path in before.keys() | now.keys():
+            if before.get(path) != now.get(path):
                 data["baseline"].setdefault(path, before.get(path))
         if run_id not in live:
             del data["open"][run_id]

@@ -27,14 +27,14 @@ function ActionForm({
 
   function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!name.trim()) return setError('Enter a name for the action.')
-    if (!content.trim()) return setError('Enter what the action should do.')
+    if (!name.trim()) return setError('Enter a name for the prompt.')
+    if (!content.trim()) return setError('Enter what the prompt should do.')
     save.mutate(
       { id: action?.id, fields: { name: name.trim(), content: content.trim() } },
       {
         onSuccess: () => {
           showToast({
-            title: action ? 'Action updated' : 'Action created',
+            title: action ? 'Prompt updated' : 'Prompt created',
             description: `${name.trim()} was saved.`,
           })
           onSaved()
@@ -91,7 +91,7 @@ function ActionForm({
           <Icon>
             <path d="m5 12 5 5 9-10" />
           </Icon>
-          {save.isPending ? 'Saving...' : action ? 'Save' : 'Create Action'}
+          {save.isPending ? 'Saving...' : action ? 'Save' : 'Create Prompt'}
         </Button>
       </div>
     </form>
@@ -109,7 +109,7 @@ export default function ActionDialog({
   onClose: () => void
 }) {
   return (
-    <Modal open={open} wide title={action ? 'Edit action' : 'New action'} onClose={onClose}>
+    <Modal open={open} wide title={action ? 'Edit prompt' : 'New prompt'} onClose={onClose}>
       <ActionForm
         // "key": another action starts with its own fields.
         key={action?.id ?? 'new'}

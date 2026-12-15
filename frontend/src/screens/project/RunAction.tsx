@@ -95,13 +95,13 @@ function ActionRunner({
         <Loading className="py-6" />
       ) : error ? (
         <p role="alert" className="text-red-400">
-          Could not load the actions: {error.message}
+          Could not load the prompts: {error.message}
         </p>
       ) : (
         <>
           <div className="flex flex-col gap-2">
             <Select
-              label="Action"
+              label="Prompt"
               value={action?.id ?? CUSTOM}
               onValueChange={(selected) => onDraft({ ...draft, selected: selected ?? CUSTOM })}
               options={[
@@ -133,8 +133,8 @@ function ActionRunner({
                 />
                 <p className="text-sm text-muted">
                   Runs only this time. To use it again,{' '}
-                  <Link to="/actions" className="text-brand-soft hover:underline">
-                    save it as an action
+                  <Link to="/prompts" className="text-brand-soft hover:underline">
+                    save it as a prompt
                   </Link>
                   .
                 </p>
@@ -204,10 +204,10 @@ function ActionRunner({
       <ConfirmDialog
         open={asking !== null}
         tone="primary"
-        title={`Run ${action?.name ?? 'this custom action'}?`}
-        description={`${providerName} will carry out this action on ${flow ? `${flow.name} of ${project.name}, with the flow and its tasks as context` : project.name}, and may change its code. It may ask for permission in the terminal. Model: ${labelOf(choice.model, options?.models)}. Effort: ${labelOf(choice.effort, options?.efforts)}.`}
+        title={`Run ${action?.name ?? 'this custom prompt'}?`}
+        description={`${providerName} will carry out this prompt on ${flow ? `${flow.name} of ${project.name}, with the flow and its tasks as context` : project.name}, and may change its code. It may ask for permission in the terminal. Model: ${labelOf(choice.model, options?.models)}. Effort: ${labelOf(choice.effort, options?.efforts)}.`}
         warning={asking?.warning}
-        confirmLabel={asking?.warning ? 'Run anyway' : 'Run action'}
+        confirmLabel={asking?.warning ? 'Run anyway' : 'Run prompt'}
         onConfirm={confirmRun}
         onCancel={() => setAsking(null)}
       />
@@ -233,7 +233,7 @@ export default function RunAction({ project, flow }: { project: SavedProject; fl
         variant={waiting ? 'attention' : 'glass'}
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        title={idle ? 'Run Action' : undefined}
+        title={idle ? 'Run Prompt' : undefined}
         // Idle, below xl, it shows its icon only (the name is the tooltip and is read out). What
         // is running or waiting keeps its words: the bar is where it is told.
         className={`max-w-full min-w-0 ${idle ? 'max-xl:w-10 max-xl:px-0!' : ''}`}
@@ -249,16 +249,16 @@ export default function RunAction({ project, flow }: { project: SavedProject; fl
         )}
         <span className={`max-w-52 min-w-0 truncate ${idle ? 'max-xl:sr-only' : ''}`}>
           {waiting
-            ? 'Action needs your attention'
+            ? 'Prompt needs your attention'
             : running.length === 0
-              ? 'Run Action'
+              ? 'Run Prompt'
               : running.length === 1
                 ? `Running: ${running[0].title}`
-                : `Running ${running.length} actions`}
+                : `Running ${running.length} prompts`}
         </span>
       </Button>
 
-      <Modal open={open} extraWide title="Run action" onClose={() => setOpen(false)}>
+      <Modal open={open} extraWide title="Run prompt" onClose={() => setOpen(false)}>
         <ActionRunner project={project} flow={flow} draft={draft} onDraft={setDraft} />
       </Modal>
     </>

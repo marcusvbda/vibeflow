@@ -52,7 +52,7 @@ export default function Memory() {
   return (
     <PageShell
       title="Memory"
-      subtitle="Notes that every run of every project reads: planning, replanning, tasks and actions. Like the additional context of a project, for all of them."
+      subtitle="Notes that every run of every project reads: planning, replanning, tasks and prompts. Like the additional context of a project, for all of them."
       control={
         items.length > 0 && (
           <SearchInput value={search} onChange={setSearch} placeholder="Search memory" shortcut />

@@ -38,11 +38,11 @@ const screens: Entry[] = [
     keywords: 'home',
   },
   {
-    id: 's/actions',
+    id: 's/prompts',
     group: 'Screens',
-    label: 'Actions',
+    label: 'Prompts',
     icon: <path d={boltPath} />,
-    to: '/actions',
+    to: '/prompts',
     keywords: 'instructions',
   },
   {
