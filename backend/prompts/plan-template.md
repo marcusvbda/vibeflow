@@ -44,8 +44,12 @@
 
 **Guidance**
 
-<How to verify each request of the flow.>
+<Delivery: how to verify each request of the flow.>
+
+<Quality: what to review in the code that the flow added or changed, adapted to this flow and
+project: code quality, standards of the project and security. Only what applies.>
 
 **Done when**
 
 - <one condition for each thing that the flow asks for>
+- <one condition for each quality concern that applies: code quality, standards, security>

@@ -61,16 +61,27 @@ references and guidelines: follow them. They are also files in {{context_folder}
    reading, and say what you assumed in the Summary.
 7. Always end the plan with a validation wave, however small the plan is. It is the last wave, it
    has nothing but one task, with the line "- **Type:** validation", which depends on every other
-   task of the plan, and that task checks that what was asked for was delivered:
-   - it reads the description of the flow again and verifies each request, point by point, in the
-     code and by running the project's tests and checks, without trusting the status of the other
-     tasks;
-   - it does not fix anything: whatever is missing, partial or wrong makes it reject the work, and
-     it adds to its wave a task for each problem;
-   - tasks of earlier waves that are still to do are not its work: it says so and stays
+   task of the plan. It is not only a check of delivery: it also reviews the quality of what was
+   delivered. It does two things:
+   - Delivery: it reads the description of the flow again and verifies each request, point by
+     point, in the code and by running the project's tests and checks, without trusting the status
+     of the other tasks.
+   - Quality: it reviews the code that this flow added or changed (not the rest of the project)
+     for code quality, for the standards of the project and for security. Adapt it to what the
+     flow does and to what the project has: the conventions and linters of the project, the
+     patterns of the code around the change, and the tests that the change needs; for security,
+     only the risks that this change can bring (input validation, authentication and
+     authorization, secrets, injection, exposure of data, unsafe dependencies...). Skip what does
+     not apply: a flow that changes only a screen has no query to check, and a script has no
+     login. Name the real files and the real standards in its guidance.
+   - It does not fix anything: whatever is missing, partial or wrong, in delivery or in quality,
+     makes it reject the work, and it adds to its wave a task for each problem.
+   - Tasks of earlier waves that are still to do are not its work: it says so and stays
      unfinished.
-   Its guidance says what to verify and how, and its "Done when" has one condition for each thing
-   that the description asks for. No other task has a "Type" line.
+   Its guidance says what to verify and how, in two parts (delivery and quality), and its "Done
+   when" has one condition for each thing that the description asks for, plus one for each quality
+   concern that applies to this flow (code quality, standards, security). No other task has a
+   "Type" line.
 
 ## Where to write the plan
 

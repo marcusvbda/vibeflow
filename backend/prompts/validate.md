@@ -53,7 +53,8 @@ What each task had to deliver:
 1. Check each request of the description of the flow, and each condition of the tasks above, in
    the code. Run the tests and checks of the project.
 2. A problem is something that was asked for and is missing, partial or wrong, or that the work
-   broke. Something that was never asked for is not a problem: mention it at the end, and do not
+   broke. Your task may also ask you to review quality (code quality, standards of the project,
+   security) of what this flow changed: a real flaw in that is a problem too. Something that was never asked for is not a problem: mention it at the end, and do not
    create a task for it.
 3. Tasks that are still to do are not problems: say so, and leave your task unfinished.
 
