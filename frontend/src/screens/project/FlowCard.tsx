@@ -21,12 +21,21 @@ function PlanStatus({
   flow,
   planning,
   running,
+  prompting,
 }: {
   flow: Flow
   planning: boolean
   running: boolean
+  // A prompt is being run on the flow.
+  prompting: boolean
 }) {
   const finished = !flow.approved && flowStats(flow.waves).finished
+  if (prompting && !running && !planning)
+    return (
+      <Pill tone="brand" spinning role="status">
+        Running prompt
+      </Pill>
+    )
   if (running)
     return (
       <Pill tone="brand" spinning role="status">
@@ -112,6 +121,7 @@ export default function FlowCard({
               flow={flow}
               planning={runs.some((run) => run.kind === 'plan')}
               running={runs.some((run) => run.kind !== 'plan' && run.kind !== 'action')}
+              prompting={runs.some((run) => run.kind === 'action')}
             />
           )}
         </div>

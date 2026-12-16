@@ -22,6 +22,8 @@ export interface Pending {
   flowsRunning: number
   flowsPending: number
   flowsCompleted: number
+  // Prompts running now, on the project or on any of its flows.
+  promptsRunning: number
 }
 
 export function usePending() {

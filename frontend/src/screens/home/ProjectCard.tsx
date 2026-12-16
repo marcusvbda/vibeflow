@@ -34,6 +34,7 @@ export default function ProjectCard({
 }) {
   const { attention = 0, plans = 0, changes = 0, stopped = 0 } = pending ?? {}
   const { flowsRunning = 0, flowsPending = 0, flowsCompleted = 0 } = pending ?? {}
+  const { promptsRunning = 0 } = pending ?? {}
   // Its flows in numbers: only what it has, in the order of the tabs of the project.
   const counts = [
     [flowsRunning, 'running'],
@@ -56,9 +57,13 @@ export default function ProjectCard({
           >
             {project.name}
           </Link>
-          {flowsRunning > 0 && (
+          {(flowsRunning > 0 || promptsRunning > 0) && (
             <Pill tone="brand" spinning role="status">
-              Running
+              {flowsRunning > 0
+                ? 'Running'
+                : promptsRunning === 1
+                  ? 'Running prompt'
+                  : 'Running prompts'}
             </Pill>
           )}
         </div>

@@ -187,6 +187,8 @@ class Pending(Camel):
     flows_running: int = 0
     flows_pending: int = 0
     flows_completed: int = 0
+    # Prompts that a provider is running now, on the project or on any of its flows.
+    prompts_running: int = 0
 
 
 @dataclass
@@ -337,6 +339,9 @@ def pending() -> list[Pending]:
         item = Pending(
             project_id=project_id,
             attention=sum(run.waiting and run.project_id == project_id for run in active),
+            prompts_running=sum(
+                run.kind == "action" and run.project_id == project_id for run in active
+            ),
         )
         try:
             listed = flows.list_flows(project_id)

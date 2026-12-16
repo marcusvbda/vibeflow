@@ -11,7 +11,7 @@ import Modal from '../../components/Modal'
 import Spinner from '../../components/Spinner'
 import { activeRunsWarning, fetchActiveRuns, type RunStatus } from '../../services/actions'
 import type { SavedProject } from '../../services/bootstrap'
-import { useActionRuns, useStartAction, useStopActionRun } from '../../services/run'
+import { useActionRuns, useActiveRuns, useStartAction, useStopActionRun } from '../../services/run'
 import { useSaveRunChoice, type RunChoice } from '../../services/runOptions'
 import { useSavedActions } from '../../services/savedActions'
 import NoProvider from '../flow/NoProvider'
@@ -220,8 +220,13 @@ function ActionRunner({
 export default function RunAction({ project, flow }: { project: SavedProject; flow?: ActionFlow }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>({ selected: null, text: '' })
-  const { data: runs = [] } = useActionRuns(project.id, flow?.id)
-  const running = runs.filter((run) => run.status === 'running')
+  // The prompts running now: of this flow, or, on the project, of the project and of all its
+  // flows, so that the button tells it wherever the prompt was started.
+  const { data: active = [] } = useActiveRuns()
+  const running = active.filter(
+    (run) =>
+      run.kind === 'action' && run.projectId === project.id && (!flow || run.flowId === flow.id),
+  )
   const waiting = running.some((run) => run.waiting)
   const idle = running.length === 0
 

@@ -102,7 +102,11 @@ export function useStartAction(projectId: string, flowId = '') {
   return useMutation({
     mutationFn: ({ what, choice }: { what: ActionToRun; choice: RunChoice }) =>
       actions.runAction(projectId, flowId, what, choice),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: actionRunsKey(projectId, flowId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['active-runs'] })
+      void queryClient.invalidateQueries({ queryKey: ['pending'] })
+      return queryClient.invalidateQueries({ queryKey: actionRunsKey(projectId, flowId) })
+    },
     onError: (error) =>
       showToast({ tone: 'error', title: 'Could not start', description: error.message }),
   })
@@ -113,7 +117,10 @@ export function useStopActionRun(projectId: string, flowId = '') {
   return useMutation({
     mutationFn: (runId: string) =>
       flowId ? actions.stop(projectId, flowId, runId) : actions.stopAction(projectId, runId),
-    onSuccess: (runs: RunStatus[]) =>
-      queryClient.setQueryData(actionRunsKey(projectId, flowId), runs),
+    onSuccess: (runs: RunStatus[]) => {
+      queryClient.setQueryData(actionRunsKey(projectId, flowId), runs)
+      void queryClient.invalidateQueries({ queryKey: ['active-runs'] })
+      void queryClient.invalidateQueries({ queryKey: ['pending'] })
+    },
   })
 }
