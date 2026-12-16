@@ -22,6 +22,7 @@ import TerminalButton from '../components/TerminalButton'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
 import { useFlows, type Flow } from '../services/flows'
 import { useDeleteProject } from '../services/projects'
+import { useActiveRuns } from '../services/run'
 import { useToastStore } from '../stores/toast'
 import ProjectDialog from './home/ProjectDialog'
 import ContextBase from './project/ContextBase'
@@ -59,6 +60,14 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
     completed: found.filter((flow) => flow.approved).sort(byRecent),
   }
   const flows = byTab[tab]
+  // The tabs with a flow where something runs (a plan, tasks or a prompt). The search does not
+  // hide it: what runs is still running.
+  const { data: active = [] } = useActiveRuns()
+  const busy = new Set(
+    active.filter((run) => run.projectId === project.id).map((run) => run.flowId),
+  )
+  const runningIn = (completed: boolean) =>
+    (data ?? []).some((flow) => flow.approved === completed && busy.has(flow.id))
 
   function newFlow() {
     // A new flow is an open one: it is seen there when it is saved.
@@ -135,11 +144,17 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
               value={tab}
               onChange={setTab}
               options={[
-                { value: 'open', label: 'Open', count: data ? byTab.open.length : undefined },
+                {
+                  value: 'open',
+                  label: 'Open',
+                  count: data ? byTab.open.length : undefined,
+                  running: runningIn(false),
+                },
                 {
                   value: 'completed',
                   label: 'Completed',
                   count: data ? byTab.completed.length : undefined,
+                  running: runningIn(true),
                 },
               ]}
             />

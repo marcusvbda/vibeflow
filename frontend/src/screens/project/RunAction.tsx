@@ -220,12 +220,13 @@ function ActionRunner({
 export default function RunAction({ project, flow }: { project: SavedProject; flow?: ActionFlow }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>({ selected: null, text: '' })
-  // The prompts running now: of this flow, or, on the project, of the project and of all its
-  // flows, so that the button tells it wherever the prompt was started.
+  // The prompts running now in what this screen is about: the flow, or the project itself
+  // (no flow id). A prompt runs in the context it was started in, so only its screen tells it
+  // here; the cards of the flow and of the project tell it from outside.
   const { data: active = [] } = useActiveRuns()
   const running = active.filter(
     (run) =>
-      run.kind === 'action' && run.projectId === project.id && (!flow || run.flowId === flow.id),
+      run.kind === 'action' && run.projectId === project.id && run.flowId === (flow?.id ?? ''),
   )
   const waiting = running.some((run) => run.waiting)
   const idle = running.length === 0

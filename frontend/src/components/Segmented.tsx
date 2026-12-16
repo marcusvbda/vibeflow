@@ -1,9 +1,12 @@
 import { GlassLens } from './liquid-glass'
+import Spinner from './Spinner'
 
 export interface SegmentedOption<T extends string> {
   value: T
   label: string
   count?: number
+  // Something is running in this view: it is told before the view is chosen.
+  running?: boolean
 }
 
 // A choice between a few views of one list (Open / Completed). The same travelling lens of glass
@@ -69,6 +72,12 @@ export default function Segmented<T extends string>({
             <span className="relative z-20">{option.label}</span>
             {option.count !== undefined && (
               <span className="relative z-20 text-xs text-muted tabular-nums">{option.count}</span>
+            )}
+            {option.running && (
+              <span title="Something is running" className="relative z-20 flex text-brand-soft">
+                <Spinner className="size-3.5" />
+                <span className="sr-only">Something is running</span>
+              </span>
             )}
           </button>
         )
