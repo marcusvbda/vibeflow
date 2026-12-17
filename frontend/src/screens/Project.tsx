@@ -40,7 +40,9 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
   // The window to create or edit a flow: closed (null), or open with the flow to edit
   // (flow: null to create a new one).
   const [dialog, setDialog] = useState<{ flow: Flow | null } | null>(null)
-  const [deleting, setDeleting] = useState<Flow | null>(null)
+  // The flows that the delete window asks about.
+  const [deleting, setDeleting] = useState<Flow[]>([])
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [editingProject, setEditingProject] = useState(false)
   const [deletingProject, setDeletingProject] = useState(false)
   const removeProject = useDeleteProject()
@@ -60,6 +62,16 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
     completed: found.filter((flow) => flow.approved).sort(byRecent),
   }
   const flows = byTab[tab]
+  // Only what is on the screen counts as selected: a flow that the search hides is not deleted.
+  const selected = flows.filter((flow) => checked.has(flow.id))
+  const allSelected = selected.length > 0 && selected.length === flows.length
+
+  function select(id: string, on: boolean) {
+    const next = new Set(checked)
+    if (on) next.add(id)
+    else next.delete(id)
+    setChecked(next)
+  }
   // The tabs with a flow where something runs (a plan, tasks or a prompt). The search does not
   // hide it: what runs is still running.
   const { data: active = [] } = useActiveRuns()
@@ -69,9 +81,15 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
   const runningIn = (completed: boolean) =>
     (data ?? []).some((flow) => flow.approved === completed && busy.has(flow.id))
 
+  // Each tab has a selection of its own, which starts empty.
+  function showTab(next: Tab) {
+    if (next !== tab) setChecked(new Set())
+    setTab(next)
+  }
+
   function newFlow() {
     // A new flow is an open one: it is seen there when it is saved.
-    setTab('open')
+    showTab('open')
     setDialog({ flow: null })
   }
 
@@ -142,7 +160,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
             <Segmented
               label="Flows shown"
               value={tab}
-              onChange={setTab}
+              onChange={showTab}
               options={[
                 {
                   value: 'open',
@@ -159,6 +177,38 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
               ]}
             />
           </div>
+
+          {flows.length > 0 && (
+            // As high with the button as without it, so that the list does not move.
+            <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2 px-4">
+              <label className="flex cursor-pointer items-center gap-4 text-sm text-ink-2">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  ref={(input) => {
+                    if (input) input.indeterminate = selected.length > 0 && !allSelected
+                  }}
+                  onChange={() =>
+                    setChecked(new Set(allSelected ? [] : flows.map((flow) => flow.id)))
+                  }
+                />
+                {selected.length > 0 ? `${selected.length} selected` : 'Select all'}
+              </label>
+              {selected.length > 0 && (
+                <Button
+                  variant="dangerOutline"
+                  size="sm"
+                  className="ml-auto"
+                  onClick={() => setDeleting(selected)}
+                >
+                  <Icon className="size-4">
+                    <path d={trashPath} />
+                  </Icon>
+                  Delete selected
+                </Button>
+              )}
+            </div>
+          )}
 
           {isPending ? (
             <Loading className="py-12" />
@@ -208,10 +258,12 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
                 <FlowCard
                   key={flow.id}
                   index={index}
+                  selected={checked.has(flow.id)}
+                  onSelect={(on) => select(flow.id, on)}
                   projectId={project.id}
                   flow={flow}
                   onEdit={() => setDialog({ flow })}
-                  onDelete={() => setDeleting(flow)}
+                  onDelete={() => setDeleting([flow])}
                 />
               ))}
             </ul>
@@ -229,7 +281,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
         flow={dialog?.flow ?? null}
         onClose={() => setDialog(null)}
       />
-      <DeleteFlowDialog projectId={project.id} flow={deleting} onClose={() => setDeleting(null)} />
+      <DeleteFlowDialog projectId={project.id} flows={deleting} onClose={() => setDeleting([])} />
 
       <ProjectDialog
         open={editingProject}

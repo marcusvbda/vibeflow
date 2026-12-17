@@ -142,15 +142,22 @@ export function useApprovePlan(projectId: string, flowId: string) {
   })
 }
 
-// Deletes the flow and its folder.
-export function useDeleteFlow(projectId: string) {
+// Deletes flows and their folders, one at a time. One that fails does not stop the others.
+export function useDeleteFlows(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) =>
-      api<void>(`${flowsUrl(projectId)}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-    onSuccess: (_, id) => {
-      queryClient.removeQueries({ queryKey: flowKey(projectId, id) })
-      return queryClient.invalidateQueries({ queryKey: flowsKey(projectId), exact: true })
+    mutationFn: async (ids: string[]) => {
+      const failed: { id: string; message: string }[] = []
+      for (const id of ids) {
+        try {
+          await api<void>(`${flowsUrl(projectId)}/${encodeURIComponent(id)}`, { method: 'DELETE' })
+          queryClient.removeQueries({ queryKey: flowKey(projectId, id) })
+        } catch (error) {
+          failed.push({ id, message: (error as Error).message })
+        }
+      }
+      return failed
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: flowsKey(projectId), exact: true }),
   })
 }

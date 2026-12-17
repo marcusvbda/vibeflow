@@ -773,7 +773,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
 
       <DeleteFlowDialog
         projectId={project.id}
-        flow={deleting ? flow : null}
+        flows={deleting ? [flow] : []}
         onClose={() => setDeleting(false)}
         onDeleted={() => navigate(`/projects/${project.id}`, { replace: true })}
       />

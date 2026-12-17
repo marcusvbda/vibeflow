@@ -72,6 +72,8 @@ export default function FlowCard({
   projectId,
   flow,
   index,
+  selected,
+  onSelect,
   onEdit,
   onDelete,
 }: {
@@ -79,6 +81,8 @@ export default function FlowCard({
   flow: Flow
   // Its place in the list, for the order in which the rows come in.
   index: number
+  selected: boolean
+  onSelect: (selected: boolean) => void
   onEdit: () => void
   onDelete: () => void
 }) {
@@ -92,8 +96,20 @@ export default function FlowCard({
   return (
     <li
       style={{ '--i': index } as CSSProperties}
-      className="group relative flex items-center gap-4 rounded-xl border border-line bg-surface px-4 py-3 transition-colors duration-150 hover:border-line-strong hover:bg-surface-2 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-brand"
+      className={`group relative flex items-center gap-4 rounded-xl border bg-surface px-4 py-3 transition-colors duration-150 hover:bg-surface-2 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-brand ${
+        selected ? 'border-brand/60' : 'border-line hover:border-line-strong'
+      }`}
     >
+      {/* Above the link's cover. The padding makes it easier to hit than the box alone. */}
+      <label className="relative z-10 -m-2 flex shrink-0 cursor-pointer p-2">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={(event) => onSelect(event.target.checked)}
+          aria-label={`Select ${flow.name}`}
+        />
+      </label>
+
       <ProgressRing percent={stats.percent} done={flow.approved} />
 
       <div className="min-w-0 flex-1">
